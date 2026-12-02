@@ -85,5 +85,29 @@ deny p23 direct-commit "$(pre local dev 'git commit -m x')"
 out=$(echo 'not json' | "$PY" hooks/pretool_bash.py); code=$?
 none p24 "$out"; [ "$code" = 0 ] || { echo "NG(p24): 終了コード $code"; fail=1; }
 
+# --- SessionStart / UserPromptSubmit ---
+has() { # $1=試験名 $2=含むべき文字列 $3=出力
+  case "$3" in *"$2"*) ;; *) echo "NG($1): 「$2」がない: $3"; fail=1 ;; esac
+}
+pyabs=$(command -v "$PY")
+mkdir -p "$work/home-nomq" "$work/home-mq/.local/bin"
+printf '#!/bin/sh\n' > "$work/home-mq/.local/bin/mq" && chmod +x "$work/home-mq/.local/bin/mq"
+ss() { # $1=HOME $2=cwd
+  "$pyabs" -c 'import json,sys; print(json.dumps({"hook_event_name":"SessionStart","source":"startup","cwd":sys.argv[1]}))' "$2" \
+    | HOME="$1" PATH=/usr/bin:/bin "$pyabs" hooks/session_start.py
+}
+up() { # $1=prompt
+  "$pyabs" -c 'import json,sys; print(json.dumps({"hook_event_name":"UserPromptSubmit","cwd":"/","prompt":sys.argv[1]}))' "$1" \
+    | "$pyabs" hooks/prompt_submit.py
+}
+out=$(ss "$work/home-nomq" "$own"); has s1a 共通ルールの対象 "$out"; has s1b "統合ブランチは dev" "$out"
+has s2 "統合ブランチは develop(ルールの dev はこれを指す)" "$(ss "$work/home-nomq" "$work/own-develop")"
+has s3 "統合ブランチ(dev / develop)はまだない" "$(ss "$work/home-nomq" "$work/own-nodev")"
+none s4 "$(ss "$work/home-nomq" "$work/other")"
+has s5 "--timeout 7000" "$(ss "$work/home-mq" "$work/other")"
+has u1 指示文そのもの "$(up '[定期実行] 依存を更新する')"
+has u2 指示文そのもの "$(up '  [定期実行] x')"
+none u3 "$(up '今日は [定期実行] の話')"
+
 [ "$fail" -eq 0 ] && echo OK
 exit "$fail"

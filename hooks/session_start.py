@@ -1,0 +1,41 @@
+"""SessionStart の hook。対象のリポジトリかどうかと統合ブランチを伝え、mq がある Mac では重いジョブの決まりを渡す。"""
+import os
+import shutil
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import emit_context, read_event, repo_info, rules_file, run  # noqa: E402
+
+LIMIT = 10000  # additionalContext の上限(これを超えると Claude に届かない)
+
+
+def repo_line(cwd: str) -> str:
+    info = repo_info(cwd)
+    if not info or not info.own:
+        return ""
+    name = os.path.basename(info.root)
+    if info.integration == "dev":
+        branch = "統合ブランチは dev"
+    elif info.integration:
+        branch = "統合ブランチは %s(ルールの dev はこれを指す)" % info.integration
+    else:
+        branch = "統合ブランチ(dev / develop)はまだない(整うまでは今の流れに従う)"
+    return "このリポジトリ(%s)は共通ルールの対象。%s" % (name, branch)
+
+
+def has_mq() -> bool:
+    return bool(shutil.which("mq")) or os.access(os.path.expanduser("~/.local/bin/mq"), os.X_OK)
+
+
+def main() -> None:
+    ev = read_event()
+    parts = [repo_line(ev.get("cwd") or os.getcwd())]
+    if has_mq():
+        parts.append(rules_file("heavy-jobs.md").strip())
+    text = "\n\n".join(p for p in parts if p)
+    if text:
+        emit_context("SessionStart", text[:LIMIT])
+
+
+if __name__ == "__main__":
+    run(main)

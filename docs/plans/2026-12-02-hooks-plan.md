@@ -273,3 +273,14 @@ NG(p9): [direct-commit] で止めていない:
 NG(p10): [direct-commit] で止めていない: 
 (以下、deny を期待する試験はすべて同じ)
 ```
+
+### Task 4 Step 2(試験を足した直後。hook がまだない)
+```
+python3: can't open file '.../hooks/session_start.py': [Errno 2] No such file or directory
+NG(s2): 「統合ブランチは develop(ルールの dev はこれを指す)」がない: 
+NG(s3): 「統合ブランチ(dev / develop)はまだない」がない: 
+NG(s5): 「--timeout 7000」がない: 
+NG(u1): 「指示文そのもの」がない: 
+NG(u2): 「指示文そのもの」がない: 
+```
+(s1・s4・u3 は「出力なし」を含む試験で、hook がない状態でも一部が通るため、上の5件で失敗を確かめた)
