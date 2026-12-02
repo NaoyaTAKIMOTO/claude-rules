@@ -259,3 +259,17 @@ PASS: test-setup-cloud.sh
 PASS: test-install.sh
 PASS: test-update.sh
 ```
+
+### Task 3 Step 2(test-hooks.sh を書いた直後。hook がまだない)
+```
+python3: can't open file '.../hooks/pretool_bash.py': [Errno 2] No such file or directory
+NG(p1): [force-push] で止めていない: 
+NG(p2): [force-push] で止めていない: 
+NG(p3): [force-push] で止めていない: 
+NG(p5): [force-push] で止めていない: 
+NG(p6): [force-push] で止めていない: 
+NG(p7): [force-push] で止めていない: 
+NG(p9): [direct-commit] で止めていない: 
+NG(p10): [direct-commit] で止めていない: 
+(以下、deny を期待する試験はすべて同じ)
+```

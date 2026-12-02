@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# hooks/*.py の試験。一時的な git リポジトリに入力 JSON を渡して確かめる。
+# HOOK_PYTHON で hook を動かす python を選べる(Mac の /usr/bin/python3 での確認用)。
+set -u
+cd "$(dirname "$0")"
+here=$PWD
+PY=${HOOK_PYTHON:-python3}
+fail=0
+work=$(mktemp -d) || exit 1
+trap 'rm -rf -- "${work:?}"' EXIT
+g() { git -c user.name=t -c user.email=t@example.com "$@"; }
+
+mkrepo() { # $1=名前 $2=origin の URL(空ならリモートなし) $3..=main 以外のブランチ
+  local d="$work/$1"; shift
+  local url=$1; shift
+  g init -q -b main "$d" && echo x > "$d/f.txt" && echo w > "$d/b.WAV"
+  g -C "$d" add . && g -C "$d" commit -qm init
+  [ -n "$url" ] && g -C "$d" remote add origin "$url"
+  local b; for b in "$@"; do g -C "$d" branch "$b"; done
+}
+mkrepo own git@github.com:NaoyaTAKIMOTO/x.git dev feat/a hotfix/b
+mkrepo own-nodev https://github.com/NaoyaTAKIMOTO/y
+mkrepo own-develop https://github.com/NaoyaTAKIMOTO/z develop
+mkrepo rules https://github.com/NaoyaTAKIMOTO/claude-rules.git dev
+mkrepo other https://github.com/other/x.git dev feat/a
+mkrepo fork git@github.com:NaoyaTAKIMOTO/x.git dev feat/a
+g -C "$work/fork" remote add upstream https://github.com/other/x.git
+mkrepo local "" dev
+own="$work/own"
+
+pre() { # $1=リポジトリ名 $2=ブランチ(空なら切り替えない) $3=コマンド $4=cwd(省略時はリポジトリ)
+  local d="$work/$1"
+  [ -n "$2" ] && g -C "$d" checkout -q "$2"
+  "$PY" -c 'import json,sys; print(json.dumps({"tool_name":"Bash","cwd":sys.argv[1],"tool_input":{"command":sys.argv[2]}}))' \
+    "${4:-$d}" "$3" | "$PY" hooks/pretool_bash.py
+}
+deny() { # $1=試験名 $2=印 $3=出力
+  case "$3" in
+    *'"permissionDecision": "deny"'*"[$2]"*) ;;
+    *) echo "NG($1): [$2] で止めていない: $3"; fail=1 ;;
+  esac
+}
+none() { # $1=試験名 $2=出力
+  [ -z "$2" ] || { echo "NG($1): 出力がある: $2"; fail=1; }
+}
+
+# --- PreToolUse(Bash) ---
+deny p1 force-push "$(pre own feat/a 'git push --force origin feat/a')"
+deny p2 force-push "$(pre own feat/a 'git push origin feat/a -f')"
+deny p3 force-push "$(pre own feat/a 'git push origin +feat/a')"
+none p4 "$(pre own feat/a 'git push --force-with-lease origin feat/a')"
+deny p5 force-push "$(pre own feat/a 'git push --force-with-lease origin dev')"
+deny p6 force-push "$(pre own dev 'git push --force-with-lease')"
+deny p7 force-push "$(pre own feat/a 'npm test && git push -f')"
+none p8 "$(pre own feat/a 'echo "git push -f"')"
+deny p9 direct-commit "$(pre own dev 'git commit -m x')"
+deny p10 direct-commit "$(pre own main 'git commit -m x')"
+none p11 "$(pre own-nodev main 'git commit -m x')"
+none p12 "$(pre rules main 'git commit -m x')"
+none p13 "$(pre own hotfix/b 'git commit -m x')"
+deny p14a merge-method "$(pre own feat/a 'gh pr merge 12 --squash')"
+deny p14b merge-method "$(pre own feat/a 'gh pr merge 12')"
+none p14c "$(pre own feat/a 'gh pr merge 12 --merge')"
+echo v > "$own/a.mp4" && g -C "$own" add a.mp4
+deny p15a media "$(pre own feat/a 'git commit -m x')"
+g -C "$own" reset -q && rm -f "$own/a.mp4"
+echo t > "$own/a.txt" && g -C "$own" add a.txt
+none p15b "$(pre own feat/a 'git commit -m x')"
+g -C "$own" reset -q && rm -f "$own/a.txt"
+echo w2 > "$own/b.WAV"
+deny p15c media "$(pre own feat/a 'git commit -am x')"
+g -C "$own" checkout -q -- b.WAV
+none p16a "$(pre other feat/a 'git push -f')"
+none p16b "$(pre fork feat/a 'git push -f')"
+none p17 "$(pre own feat/a 'git commit -m "fix && git push -f"')"
+out=$(pre own feat/a 'git commit -m "unterminated'); code=$?
+none p18 "$out"; [ "$code" = 0 ] || { echo "NG(p18): 終了コード $code"; fail=1; }
+deny p19 force-push "$(pre own feat/a 'git -c core.x=1 push --force')"
+g -C "$own" checkout -q --detach
+none p20 "$(pre own '' 'git commit -m x')"
+g -C "$own" checkout -q feat/a
+deny p21 force-push "$(pre own '' "git -C $own push -f" "$work")"
+none p22 "$(pre own feat/a "cd $work/other && git push -f")"
+deny p23 direct-commit "$(pre local dev 'git commit -m x')"
+out=$(echo 'not json' | "$PY" hooks/pretool_bash.py); code=$?
+none p24 "$out"; [ "$code" = 0 ] || { echo "NG(p24): 終了コード $code"; fail=1; }
+
+[ "$fail" -eq 0 ] && echo OK
+exit "$fail"
