@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from typing import NamedTuple, Optional
 
 OWNER = "naoyatakimoto"
@@ -69,6 +70,22 @@ def guard_text(key: str) -> str:
         if line.startswith("- [%s]" % key):
             return line[2:]
     return "[%s]" % key
+
+
+SCHEDULED_NOTE = ("(hook は指示文の先頭の文字列だけを見て、この決まりを渡している。"
+                  "スケジュールされたタスクの指示文でなければ、この決まりは使わない)")
+
+
+def scheduled_text() -> str:
+    return SCHEDULED_NOTE + "\n\n" + rules_file("scheduled.md").strip()
+
+
+def scheduled_marker(session_id: str) -> Optional[str]:
+    """定期実行のセッションの印を置くファイル。圧縮のあとに決まりを渡し直すために使う。"""
+    sid = re.sub(r"[^A-Za-z0-9_-]", "", session_id or "")
+    if not sid:
+        return None
+    return os.path.join(tempfile.gettempdir(), "claude-rules-scheduled", sid)
 
 
 def read_event() -> dict:

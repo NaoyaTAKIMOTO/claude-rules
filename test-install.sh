@@ -54,6 +54,17 @@ PY
 s="$home/.claude/settings.json"
 [ -f "$s" ] && [ "$(count "$s")" = "1 1 1" ] || { echo "NG(c): hook の登録が「1 1 1」でない: $(count "$s" 2>&1)"; fail=1; }
 
+# (f) hook のファイルがなくても、登録したコマンドは終了コード 0 で終わる(2 だと Bash とプロンプトが止まる)
+mkdir -p "$work/nohooks"
+for cmd in $(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))
+for ms in d["hooks"].values():
+  for m in ms:
+    for h in m["hooks"]: print(h["command"].replace(" ", "\x01"))' "$s" | tr '\001' '@'); do
+  cmd=$(printf '%s' "$cmd" | tr '@' ' ')
+  echo '{}' | HOME="$work/nohooks" bash -c "$cmd" >/dev/null 2>&1; code=$?
+  [ "$code" = 0 ] || { echo "NG(f): 「$cmd」が終了コード $code"; fail=1; }
+done
+
 # (d) 既存の hook とほかのキーがある場合。2回実行しても既存は残り、重複しない
 home="$work/d"
 mkdir -p "$home/.claude"

@@ -16,7 +16,8 @@ HOOKS = (
 
 def entry(name: str, matcher) -> dict:
     e = {"hooks": [{"type": "command",
-                    "command": 'python3 "$HOME/claude-rules/hooks/%s.py"' % name,
+                    # || true: hook のファイルがないときの終了コード 2 で、Bash やプロンプトを止めない
+                    "command": 'python3 "$HOME/claude-rules/hooks/%s.py" || true' % name,
                     "timeout": 10}]}
     if matcher:
         e = dict({"matcher": matcher}, **e)
@@ -42,7 +43,10 @@ def main(path: str) -> int:
         except ValueError as e:
             print("%s が JSON として読めないので、hook を登録しませんでした: %s" % (path, e))
             return 1
+    before = json.dumps(settings, sort_keys=True)
     register(settings)
+    if os.path.exists(path) and json.dumps(settings, sort_keys=True) == before:
+        return 0  # 変更がなければ書かない(毎回のセッション開始で書き換えない)
     d = os.path.dirname(os.path.abspath(path))
     os.makedirs(d, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".settings.", suffix=".tmp")

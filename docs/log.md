@@ -234,3 +234,30 @@ NG: 必須語「最初の返答」がない
 - 移すときに、マージコミットの行の「(feat → dev、dev → main、main → dev のどれも)」が抜けていた。読み直して guards.md に戻した
 - クラウドで試す(計画の Task 1)は、このセッションが Mac 上で動いていてクラウド環境を作るツールが使えなかったので、後回しにした
 - クラウドは、試さずに「hook の登録」と「文面の付け足し」の両方を入れた(ユーザーが選んだ)。hook が効かなくても、guards.md と scheduled.md の文面は届く。これに合わせて、test-setup-cloud.sh の (a) の期待を「本文と同じ」から「本文 + guards.md + scheduled.md と同じ」に変えた(ユーザーの承認済み。試験を緩めたのではなく、期待を変えた)
+
+### 最終レビュー(別のサブエージェント)と修正
+- 判定は「直してから」。Critical 1件・Important 9件・Minor 11件
+- 直したもの(それぞれ再現する試験を先に書き、失敗を確かめてから直した)
+  - C1: `&&` のあとの改行、空行、`)&&` で区切れず、ガードが素通りしていた → 記号だけのトークンに区切り記号が含まれていれば区切る
+  - I1: 同じコマンドの前段の checkout / switch / add を見ていなかった → 前段の後のブランチと、add で入るファイルで判定する
+  - I2: 動画を外すコミットまで止めていた → 削除は数えない(--diff-filter=d)
+  - I3: hook のファイルがないと python3 が終了コード 2 で終わり、すべての Bash とプロンプトが止まる → 登録するコマンドに `|| true` を付けた
+  - I4: 導入済みの Mac では、install.sh を実行し直すまで hook が入らず、本文だけが短くなる → update.sh が毎回 register.py を呼ぶ。register.py は変更がなければ settings.json を書かない
+  - I6: マージコミットの決まりが `gh pr merge` 以外(gh api、MCP のマージ)に届かない → 本文に1行戻した(81 → 82行)
+  - I7: 統合ブランチがないリポジトリと claude-rules でも squash を止めていた → direct-commit と同じく止めない
+  - I8: 先頭の文字列だけで定期実行の決まりを渡している → 渡す文面に「スケジュールされたタスクの指示文でなければ使わない」と添えた
+  - I9: 圧縮のあと、定期実行の停止条件が要約から抜けうる → 定期実行のセッションに印を置き、圧縮後の SessionStart で渡し直す
+- 直さなかったもの
+  - I5(サブエージェントには SessionStart の文面が届かず、重いジョブの決まりが渡らない): 既存の mq hook(PreToolUse)がサブエージェントの中でも動き、重いコマンドに mq submit の使い方を案内するため
+- 見送った小さな指摘(Minor)
+  - ヒアドキュメントの本文を1行ずつコマンドとして読む(本文に `git push --force` と書くと止まる。`it's` があると判定しない)
+  - 単語の途中の `#` をコメントとして読む(`git commit -m fix#1 && git push -f` を見逃す)
+  - かっこの中の cd が外の判定にも効く
+  - `command git` `env git` `sudo git` `/usr/bin/git` `bash -c "..."` を見逃す
+  - 変数を含むパス(`git -C "$PWD"`)を解決しない
+  - `gh pr merge -dm` を止める。`-R other/x` を見ない
+  - master を main として扱わない(myblog2 は master)
+  - setup-cloud.sh は guards.md か scheduled.md の取得に失敗すると、本文も捨てて失敗の文面にする
+  - setup-cloud.sh の git clone / pull にタイムアウトがない
+  - register.py の置き換えは、settings.json がシンボリックリンクだと普通のファイルにする
+  - クラウドで付け足す guards.md は「hook が止める」と書いているが、クラウドで hook が効くかは未確認

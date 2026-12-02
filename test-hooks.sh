@@ -84,6 +84,26 @@ none p22 "$(pre own feat/a "cd $work/other && git push -f")"
 deny p23 direct-commit "$(pre local dev 'git commit -m x')"
 out=$(echo 'not json' | "$PY" hooks/pretool_bash.py); code=$?
 none p24 "$out"; [ "$code" = 0 ] || { echo "NG(p24): 終了コード $code"; fail=1; }
+# 最終レビューの指摘: 記号が改行やかっこと続いても区切る(C1)
+deny p25 direct-commit "$(pre own dev $'npm test &&\ngit commit -m x')"
+deny p26 direct-commit "$(pre own dev $'git add -A\n\ngit commit -m x')"
+deny p27 force-push "$(pre own feat/a $'git fetch\n\ngit push --force-with-lease origin dev')"
+deny p28 direct-commit "$(pre own dev '(npm test)&& git commit -m x')"
+# 同じコマンドの前段の checkout・switch・add を見る(I1)
+none p29 "$(pre own main 'git checkout -b feat/new && git add -A && git commit -m x')"
+deny p30 direct-commit "$(pre own feat/a 'git checkout dev && git commit -m x')"
+deny p30b direct-commit "$(pre own feat/a 'git switch dev; git commit -m x')"
+echo v > "$own/new.mov"
+deny p31a media "$(pre own feat/a 'git add new.mov && git commit -m x')"
+deny p31b media "$(pre own feat/a 'git add -A && git commit -m x')"
+rm -f "$own/new.mov"
+# 動画を外すコミットは止めない(I2)
+g -C "$own" rm -q --cached b.WAV
+none p32 "$(pre own feat/a 'git commit -m "stop tracking audio"')"
+g -C "$own" reset -q
+# 統合ブランチがないリポジトリと claude-rules では、マージの方法を問わない(I7)
+none p33a "$(pre own-nodev main 'gh pr merge 3 --squash')"
+none p33b "$(pre rules main 'gh pr merge 3 --squash')"
 
 # --- SessionStart / UserPromptSubmit ---
 has() { # $1=試験名 $2=含むべき文字列 $3=出力
@@ -108,6 +128,22 @@ has s5 "--timeout 7000" "$(ss "$work/home-mq" "$work/other")"
 has u1 指示文そのもの "$(up '[定期実行] 依存を更新する')"
 has u2 指示文そのもの "$(up '  [定期実行] x')"
 none u3 "$(up '今日は [定期実行] の話')"
+# 渡す文面に、先頭の文字列だけで判定していることを添える(I8)
+has u4 "先頭の文字列だけ" "$(up '[定期実行] x')"
+# 圧縮(compact)のあとも、定期実行のセッションには渡し直す(I9)
+export TMPDIR="$work/tmp"; mkdir -p "$TMPDIR"
+sid() { # $1=session_id $2=hook $3=source か prompt
+  if [ "$2" = up ]; then
+    "$pyabs" -c 'import json,sys; print(json.dumps({"session_id":sys.argv[1],"cwd":"/","prompt":sys.argv[2]}))' "$1" "$3" | "$pyabs" hooks/prompt_submit.py
+  else
+    "$pyabs" -c 'import json,sys; print(json.dumps({"session_id":sys.argv[1],"cwd":"/","source":sys.argv[2]}))' "$1" "$3" \
+      | HOME="$work/home-nomq" PATH=/usr/bin:/bin "$pyabs" hooks/session_start.py
+  fi
+}
+sid S1 up '[定期実行] 依存を更新する' > /dev/null
+has u5 指示文そのもの "$(sid S1 ss compact)"
+none u6 "$(sid S2 ss compact)"
+none u7 "$(sid S1 ss startup)"
 
 [ "$fail" -eq 0 ] && echo OK
 exit "$fail"

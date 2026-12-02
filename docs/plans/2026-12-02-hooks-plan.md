@@ -300,3 +300,22 @@ NG(d): 複製されていない
 NG(d): 登録された hook が 0 個
 NG(e): 本文が書き出されていない
 ```
+
+### 最終レビューの指摘を再現する試験(直す前)
+```
+FAIL: test-install.sh
+NG(f): 「python3 "$HOME/claude-rules/hooks/session_start.py"」が終了コード 2
+NG(f): 「python3 "$HOME/claude-rules/hooks/prompt_submit.py"」が終了コード 2
+NG(f): 「python3 "$HOME/claude-rules/hooks/pretool_bash.py"」が終了コード 2
+FAIL: test-update.sh
+NG(c): 登録された hook が 0 個
+FAIL: test-hooks.sh
+NG(p25)〜NG(p28): 止めていない(改行やかっこと続いた && ; で区切っていない)
+NG(p29): main で checkout -b したあとのコミットを止めた
+NG(p30) NG(p30b): checkout / switch dev のあとのコミットを止めていない
+NG(p31a) NG(p31b): 同じコマンドの git add で入る動画を止めていない
+NG(p32): 動画を外すコミットを止めた
+NG(p33a) NG(p33b): 統合ブランチがないリポジトリと claude-rules で squash を止めた
+NG(u4): 「先頭の文字列だけ」がない
+NG(u5): 圧縮のあとに定期実行の決まりを渡し直していない
+```

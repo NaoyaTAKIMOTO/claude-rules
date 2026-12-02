@@ -30,7 +30,7 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
    }
    ```
 
-   直した内容は、次のセッションから効きます。`update.sh` は更新に失敗したときだけ、そのことを Claude に知らせます(Claude からあなたに伝わります)。`~/claude-rules` で直したまま commit と push をしないでいると、更新が失敗することがあります。
+   `update.sh` は、更新のたびに hook の登録も確かめます(足りなければ足す)。導入済みの Mac で install.sh を実行し直さなくても、hook は次のセッションから入ります。直した内容は、次のセッションから効きます。`update.sh` は更新に失敗したときだけ、そのことを Claude に知らせます(Claude からあなたに伝わります)。`~/claude-rules` で直したまま commit と push をしないでいると、更新が失敗することがあります。
 
 ## hooks
 

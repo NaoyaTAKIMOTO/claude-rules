@@ -4,7 +4,8 @@ import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import emit_context, read_event, repo_info, rules_file, run  # noqa: E402
+from common import (emit_context, read_event, repo_info, rules_file, run,  # noqa: E402
+                    scheduled_marker, scheduled_text)
 
 LIMIT = 10000  # additionalContext の上限(これを超えると Claude に届かない)
 
@@ -32,6 +33,9 @@ def main() -> None:
     parts = [repo_line(ev.get("cwd") or os.getcwd())]
     if has_mq():
         parts.append(rules_file("heavy-jobs.md").strip())
+    marker = scheduled_marker(ev.get("session_id") or "")
+    if ev.get("source") == "compact" and marker and os.path.exists(marker):
+        parts.append(scheduled_text())  # 圧縮で定期実行の決まりが要約から抜けないように
     text = "\n\n".join(p for p in parts if p)
     if text:
         emit_context("SessionStart", text[:LIMIT])
