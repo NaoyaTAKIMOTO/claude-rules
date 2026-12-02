@@ -4,7 +4,7 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
 
 ## Mac での設定
 
-1. 導入スクリプトを実行します。何度実行しても大丈夫です。既存の `~/.claude/CLAUDE.md` の内容は残り、末尾に取り込み行 `@~/claude-rules/CLAUDE.md` が1行だけ足されます。
+1. 導入スクリプトを実行します。何度実行しても大丈夫です。既存の `~/.claude/CLAUDE.md` の内容は残り、末尾に取り込み行 `@~/claude-rules/CLAUDE.md` が1行だけ足されます。あわせて `~/.claude/settings.json` に、claude-rules の hook(下の「hooks」)が1つずつ登録されます。既存の設定と hook は残ります。
 
    ```bash
    git clone https://github.com/NaoyaTAKIMOTO/claude-rules.git ~/claude-rules
@@ -32,6 +32,18 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
 
    直した内容は、次のセッションから効きます。`update.sh` は更新に失敗したときだけ、そのことを Claude に知らせます(Claude からあなたに伝わります)。`~/claude-rules` で直したまま commit と push をしないでいると、更新が失敗することがあります。
 
+## hooks
+
+本文に書かなくても済むルールは、hook が場面に応じて Claude に渡すか、操作を止めます。文面は `rules/` にあります。hook は自分のリポジトリ(origin の所有者が NaoyaTAKIMOTO か、リモートがないもの。`upstream` があればフォークとみなして対象外)でだけ働きます。
+
+| hook | 働き |
+|---|---|
+| `hooks/pretool_bash.py`(PreToolUse・Bash) | `rules/guards.md` の操作(force push、main・dev への直接コミット、`--merge` 以外の PR マージ、動画・音声のコミット)を止め、該当する行を理由として示す |
+| `hooks/session_start.py`(SessionStart) | 対象のリポジトリかどうかと統合ブランチ(dev / develop)を伝える。mq がある Mac では `rules/heavy-jobs.md` を渡す |
+| `hooks/prompt_submit.py`(UserPromptSubmit) | 指示文が `[定期実行]` で始まるときだけ `rules/scheduled.md` を渡す |
+
+hook の中で例外が起きたときは、何もせずに通します(作業を止めない側に倒す)。
+
 ## クラウドでの設定
 
 クラウド環境のセットアップスクリプトに、`setup-cloud.sh` の内容をそのまま貼ります。新しいセッションを始めるたびに、main の `CLAUDE.md` が `~/.claude/CLAUDE.md` に書き出されます。取得に失敗したときは、そのことをユーザーに伝えるよう書いた短いファイルになります。どちらの場合もセッションは起動します。
@@ -39,8 +51,9 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
 ## ルールの直し方
 
 1. `CLAUDE.md` を直す
-2. `bash run-tests.sh` を実行し、すべて PASS になることを確かめる
-3. main にコミットして push する(このリポジトリだけは、ブランチと e2e の決まりの対象外)
+2. 文面を `rules/` に移したときは、`check.sh` の必須語もそのファイルの一覧に移す
+3. `bash run-tests.sh` を実行し、すべて PASS になることを確かめる
+4. main にコミットして push する(このリポジトリだけは、ブランチと e2e の決まりの対象外)
 
 push すると GitHub Actions でも同じ検査が動きます。
 
@@ -49,9 +62,11 @@ push すると GitHub Actions でも同じ検査が動きます。
 | ファイル | 役割 |
 |---|---|
 | `CLAUDE.md` | ルール本文(正本) |
+| `rules/*.md` | hook が渡す・止めるときに使う文面(正本) |
+| `hooks/*.py` | hook 本体と、settings.json への登録(`register.py`) |
 | `setup-cloud.sh` | クラウド環境のセットアップスクリプト |
-| `install.sh` | Mac 用の導入スクリプト |
+| `install.sh` | Mac 用の導入スクリプト(hook の登録を含む) |
 | `update.sh` | Mac の SessionStart フックから呼ぶ更新スクリプト |
 | `check.sh` | 本文とスクリプトの上限・必須語の検査 |
-| `test-setup-cloud.sh` / `test-install.sh` / `test-update.sh` | スクリプトの試験 |
+| `test-setup-cloud.sh` / `test-install.sh` / `test-update.sh` / `test-hooks.sh` | スクリプトと hook の試験 |
 | `run-tests.sh` | すべての検査と試験を実行する |

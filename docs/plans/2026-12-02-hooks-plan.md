@@ -284,3 +284,11 @@ NG(u1): 「指示文そのもの」がない:
 NG(u2): 「指示文そのもの」がない: 
 ```
 (s1・s4・u3 は「出力なし」を含む試験で、hook がない状態でも一部が通るため、上の5件で失敗を確かめた)
+
+### Task 5 Step 2(test-install.sh に (c)〜(e) を足した直後)
+```
+NG(c): hook の登録が「1 1 1」でない: Traceback (most recent call last):
+FileNotFoundError: [Errno 2] No such file or directory: '.../b/.claude/settings.json'
+NG(d): hook の登録が「1 1 1」でない: 0 0 0
+NG(e): 成功してしまった
+```

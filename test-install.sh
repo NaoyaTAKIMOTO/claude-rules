@@ -9,9 +9,9 @@ line='@~/claude-rules/CLAUDE.md'
 
 # 複製元のリポジトリを用意する
 src="$work/src"
-mkdir -p "$src" && cp CLAUDE.md "$src/"
+mkdir -p "$src" && cp -R CLAUDE.md hooks rules "$src/"
 git -C "$src" init -q -b main
-git -C "$src" -c user.name=t -c user.email=t@example.com add CLAUDE.md
+git -C "$src" -c user.name=t -c user.email=t@example.com add CLAUDE.md hooks rules
 git -C "$src" -c user.name=t -c user.email=t@example.com commit -qm init
 
 inst() { HOME="$1" CLAUDE_RULES_REPO="$src" bash install.sh >/dev/null 2>&1; }
@@ -31,6 +31,49 @@ home="$work/b"
 mkdir -p "$home"
 inst "$home" || { echo "NG(b): 失敗"; fail=1; }
 [ "$(cat "$home/.claude/CLAUDE.md" 2>/dev/null)" = "$line" ] || { echo "NG(b): import 行だけの内容になっていない"; fail=1; }
+
+# settings.json の claude-rules の hook を数える。「SessionStart UserPromptSubmit PreToolUse」の順に件数を出す
+count() {
+  python3 - "$1" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+out = []
+for ev, name, matcher in (("SessionStart", "session_start", "startup|resume|clear|compact"),
+                          ("UserPromptSubmit", "prompt_submit", None), ("PreToolUse", "pretool_bash", "Bash")):
+    n = 0
+    for m in d.get("hooks", {}).get(ev, []):
+        for h in m.get("hooks", []):
+            if "claude-rules/hooks/%s.py" % name in h.get("command", "") and m.get("matcher") == matcher:
+                n += 1
+    out.append(str(n))
+print(" ".join(out))
+PY
+}
+
+# (c) settings.json がない場合((b) の続き)。hook が1つずつ入る
+s="$home/.claude/settings.json"
+[ -f "$s" ] && [ "$(count "$s")" = "1 1 1" ] || { echo "NG(c): hook の登録が「1 1 1」でない: $(count "$s" 2>&1)"; fail=1; }
+
+# (d) 既存の hook とほかのキーがある場合。2回実行しても既存は残り、重複しない
+home="$work/d"
+mkdir -p "$home/.claude"
+cat > "$home/.claude/settings.json" <<'JSON'
+{"theme": "dark", "hooks": {
+  "SessionStart": [{"hooks": [{"type": "command", "command": "bash ~/claude-rules/update.sh", "timeout": 15}]}],
+  "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "orca-hook.sh"}]}]}}
+JSON
+inst "$home" && inst "$home" || { echo "NG(d): 失敗"; fail=1; }
+s="$home/.claude/settings.json"
+[ "$(count "$s")" = "1 1 1" ] || { echo "NG(d): hook の登録が「1 1 1」でない: $(count "$s" 2>&1)"; fail=1; }
+for kw in update.sh orca-hook.sh '"theme": "dark"'; do
+  grep -qF "$kw" "$s" || { echo "NG(d): 既存の「$kw」が消えた"; fail=1; }
+done
+
+# (e) settings.json が壊れている場合。書き換えず、失敗で終わる
+home="$work/e"
+mkdir -p "$home/.claude" && printf '{broken' > "$home/.claude/settings.json"
+if inst "$home"; then echo "NG(e): 成功してしまった"; fail=1; fi
+[ "$(cat "$home/.claude/settings.json")" = "{broken" ] || { echo "NG(e): 書き換えられた"; fail=1; }
 
 [ "$fail" -eq 0 ] && echo OK
 exit "$fail"
