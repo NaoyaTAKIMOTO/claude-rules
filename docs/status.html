@@ -86,10 +86,12 @@
       <li class="done">新しいクラウドセッションでの読み込み確認(4794 バイトで一致、指示として読み込まれている)</li>
       <li class="done">GitHub Actions の検査結果の確認(#1〜#4 がすべて成功。ユーザーが確認)</li>
       <li class="done">Mac での導入(install.sh と update.sh が正常に動作し、新しいセッションでルールが読み込まれることを確認)</li>
-      <li class="done">2026-12-02 本文の一部を rules/ と hooks に移した(99行 → 81行)。PreToolUse・SessionStart・UserPromptSubmit の hook と試験</li>
+      <li class="done">2026-12-02 本文の一部を rules/ と hooks に移した(99行 → 82行)。PreToolUse・SessionStart・UserPromptSubmit の hook と試験</li>
       <li class="done">install.sh が settings.json に hook を登録する(既存の hook は残す)</li>
-      <li>クラウドで hook が効くかの確認と、setup-cloud.sh の更新</li>
-      <li>main への反映、Mac への登録、新しいセッションでの確認</li>
+      <li class="done">最終レビュー(Critical 1・Important 9)を受けて修正。update.sh が hook の登録も確かめる</li>
+      <li class="done">main への反映と Mac への登録。新しいセッションで、SessionStart の文面と、dev へのコミットを止めることを確認</li>
+      <li class="done">setup-cloud.sh を、文面の付け足しと hook の登録の両方を行う形に更新</li>
+      <li>クラウド環境のセットアップスクリプトを新しい setup-cloud.sh に差し替える(ユーザーが設定画面で行う)</li>
     </ul>
   </div>
 

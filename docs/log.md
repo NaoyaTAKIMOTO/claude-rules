@@ -261,3 +261,9 @@ NG: 必須語「最初の返答」がない
   - setup-cloud.sh の git clone / pull にタイムアウトがない
   - register.py の置き換えは、settings.json がシンボリックリンクだと普通のファイルにする
   - クラウドで付け足す guards.md は「hook が止める」と書いているが、クラウドで hook が効くかは未確認
+
+### 反映と確認
+- feat/hooks を main に早送りでマージし、Mac で install.sh を実行した。settings.json に3つの hook が入り、Orca の hook(16個)・mq hook・update.sh とほかの設定キーは残った(実行前の写しは作業用の一時フォルダに取った)
+- 使い捨てのリポジトリ(origin が NaoyaTAKIMOTO、dev ブランチ)で `claude -p` を動かし、SessionStart の「共通ルールの対象。統合ブランチは dev」が文脈に入ること、dev でのコミットが `[direct-commit]` で止まることを確かめた
+- 試験の途中で `git push -f` を直接試そうとしたところ、Claude Code の権限の確認で止められた(claude-rules の hook ではない)。push を伴わないコミットで確かめる方法に切り替えた
+- クラウド環境のセットアップスクリプトの差し替えは、このセッション(Mac)からはできないので、ユーザーにお願いする
