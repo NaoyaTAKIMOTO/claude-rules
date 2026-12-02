@@ -292,3 +292,11 @@ FileNotFoundError: [Errno 2] No such file or directory: '.../b/.claude/settings.
 NG(d): hook の登録が「1 1 1」でない: 0 0 0
 NG(e): 成功してしまった
 ```
+
+### Task 7 Step 2(test-setup-cloud.sh の (a) の期待を変え、(d)(e) を足した直後)
+```
+NG(a): 本文 + guards.md + scheduled.md と一致しない
+NG(d): 複製されていない
+NG(d): 登録された hook が 0 個
+NG(e): 本文が書き出されていない
+```
