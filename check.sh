@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 使い方: bash check.sh CLAUDE.md | bash check.sh setup.sh
+# 使い方: bash check.sh CLAUDE.md | bash check.sh rules/guards.md | bash check.sh setup-cloud.sh
 # CLAUDE.md とセットアップスクリプトが上限と必須項目を満たすか検査する。
 set -u
 f=${1:?file required}
@@ -23,15 +23,26 @@ LC_ALL=C awk -v m="$max_bytes" '
 if LC_ALL=C grep -q $'\r' "$f"; then echo "NG: CR を含む"; fail=1; fi
 
 if [[ "$f" == *.md ]]; then
-  for kw in 大目的 先行事例 合意 docs/plans/ docs/log.md docs/status.html テストファースト コミット \
-            失敗したときの出力 緩めない サブエージェント スクショ main dev feat e2e "GitHub Actions" Mac \
-            セキュリティ リファクタリング 定数 承認 NaoyaTAKIMOTO フォーク "[定期実行]" 1か月 \
-            feat/refactor- 方針 整うまでは 指示文そのもの 無視する \
-            "実装が完了したとき" "デプロイするとき" \
-            hotfix/ リベース force-with-lease develop マージコミット squash "linear history" \
-            "claude/*" "確認する場面" \
-            "--timeout 7000" 待ち直す 別のセッション 引き継ぎ \
-            "最新の dev から作る" 完了条件 最初の返答; do
+  # 必須語はファイルごとに持つ。文面を rules/ へ移したら、語も移した先で検査する
+  case "$(basename "$f")" in
+    CLAUDE.md)
+      kws=(大目的 先行事例 合意 docs/plans/ docs/log.md docs/status.html テストファースト コミット
+           失敗したときの出力 緩めない サブエージェント スクショ main dev feat e2e "GitHub Actions" Mac
+           セキュリティ リファクタリング 定数 承認 NaoyaTAKIMOTO フォーク "[定期実行]" 1か月
+           feat/refactor- 方針 整うまでは 無視する
+           "実装が完了したとき" "デプロイするとき"
+           hotfix/ リベース develop "linear history"
+           "claude/*" 別のセッション 引き継ぎ
+           "最新の dev から作る" 完了条件 最初の返答 rules/ hooks) ;;
+    guards.md)
+      kws=("[force-push]" "[direct-commit]" "[merge-method]" "[media]" force-with-lease マージコミット squash 動画) ;;
+    heavy-jobs.md)
+      kws=("mq submit" "--timeout 7000" 待ち直す "mq hold" e2e-speed) ;;
+    scheduled.md)
+      kws=("[定期実行]" 指示文そのもの 無視する 確認する場面 docs/log.md) ;;
+    *) echo "NG: $f の必須語の一覧がない"; exit 1 ;;
+  esac
+  for kw in "${kws[@]}"; do
     grep -qF -- "$kw" "$f" || { echo "NG: 必須語「$kw」がない"; fail=1; }
   done
   # 最終チェックで見つかった食い違い(dev には直接コミットできない)の再発を防ぐ

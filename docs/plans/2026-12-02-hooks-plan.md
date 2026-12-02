@@ -242,3 +242,20 @@
 
 ## 進捗
 (試験の失敗出力をここに貼る)
+
+### Task 2 Step 2(check.sh をファイルごとの必須語に分けた直後)
+```
+FAIL: check.sh CLAUDE.md
+NG: 必須語「rules/」がない
+NG: 必須語「hooks」がない
+FAIL: check.sh rules/guards.md
+NG: rules/guards.md がない
+FAIL: check.sh rules/heavy-jobs.md
+NG: rules/heavy-jobs.md がない
+FAIL: check.sh rules/scheduled.md
+NG: rules/scheduled.md がない
+PASS: check.sh setup-cloud.sh
+PASS: test-setup-cloud.sh
+PASS: test-install.sh
+PASS: test-update.sh
+```
