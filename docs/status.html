@@ -41,7 +41,7 @@
 <body>
 <main>
   <h1>claude-rules の状況</h1>
-  <p class="sub">最終更新: 2026-11-21</p>
+  <p class="sub">最終更新: 2026-12-02</p>
 
   <h2>全体像</h2>
   <div class="card diagram">
@@ -53,7 +53,7 @@
       </defs>
       <rect class="box src" x="270" y="10" width="260" height="62" rx="8"></rect>
       <text x="400" y="36" text-anchor="middle">正本: claude-rules の main</text>
-      <text x="400" y="56" text-anchor="middle" class="small">CLAUDE.md(push のたびに CI で検査)</text>
+      <text x="400" y="56" text-anchor="middle" class="small">CLAUDE.md・rules/・hooks/(push のたびに CI で検査)</text>
 
       <rect class="box" x="20" y="120" width="320" height="56" rx="8"></rect>
       <text x="180" y="144" text-anchor="middle">クラウド: セットアップスクリプト</text>
@@ -61,7 +61,7 @@
 
       <rect class="box" x="460" y="120" width="320" height="56" rx="8"></rect>
       <text x="620" y="144" text-anchor="middle">Mac: ~/claude-rules の複製</text>
-      <text x="620" y="163" text-anchor="middle" class="small">セッション開始時に update.sh で git pull(失敗時は知らせる)</text>
+      <text x="620" y="163" text-anchor="middle" class="small">update.sh で git pull。hook 3本は install.sh で登録</text>
 
       <rect class="box" x="20" y="200" width="320" height="40" rx="8"></rect>
       <text x="180" y="225" text-anchor="middle">~/.claude/CLAUDE.md(書き出し)</text>
@@ -86,6 +86,10 @@
       <li class="done">新しいクラウドセッションでの読み込み確認(4794 バイトで一致、指示として読み込まれている)</li>
       <li class="done">GitHub Actions の検査結果の確認(#1〜#4 がすべて成功。ユーザーが確認)</li>
       <li class="done">Mac での導入(install.sh と update.sh が正常に動作し、新しいセッションでルールが読み込まれることを確認)</li>
+      <li class="done">2026-12-02 本文の一部を rules/ と hooks に移した(99行 → 81行)。PreToolUse・SessionStart・UserPromptSubmit の hook と試験</li>
+      <li class="done">install.sh が settings.json に hook を登録する(既存の hook は残す)</li>
+      <li>クラウドで hook が効くかの確認と、setup-cloud.sh の更新</li>
+      <li>main への反映、Mac への登録、新しいセッションでの確認</li>
     </ul>
   </div>
 
@@ -96,6 +100,7 @@
       <li>クラウドのセッションで <code>claude/*</code> のブランチ名を求められると、<code>feat/&lt;テーマ&gt;</code> と食い違う</li>
       <li>小さな指摘を見送り中(一覧は <code>docs/log.md</code>)。主なもの: 取得結果が HTML のエラーページでも置き換わる、定期実行で確認が必要な場面の扱い、フォークの見分け方</li>
       <li>superpowers の設計書の置き場所を指定していない</li>
+      <li>クラウドは <code>~/.claude/settings.json</code> を読まないと公式に書かれている。セットアップスクリプトで書いた hook が効くかは未確認。効かなければ、クラウドでは rules/ の文面を本文の後ろに付け足す(止める仕組みはない)</li>
     </ul>
   </div>
 </main>
