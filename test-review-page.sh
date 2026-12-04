@@ -87,6 +87,12 @@ for p in "/../secret.txt" "/%2e%2e/secret.txt" "/demo/../../secret.txt"; do
   code "$u$p" > /dev/null; grep -q secret "$work/body" && ng s4 "root の外が読める: $p"
 done
 [ "$(code "$u/.base-url")" = 404 ] || ng s4b ".base-url が 404 でない"
+# iOS Safari が再生できる Content-Type を返す(macOS の mimetypes は .m4a を audio/mp4a-latm にする)
+for pair in "v.m4a audio/mp4" "v.mp4 video/mp4" "v.mov video/quicktime" "v.mp3 audio/mpeg"; do
+  set -- $pair; : > "$d1/$1"
+  ct=$(curl -s -o /dev/null -w '%{content_type}' "$u/$rel/$1")
+  [ "$ct" = "$2" ] || ng s6 "$1 の Content-Type が $2 でない: $ct"
+done
 lan=$(python3 -c 'import socket
 s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 try:

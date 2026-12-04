@@ -186,3 +186,12 @@ NG(v1): 「review-page publish」がない: {"hookSpecificOutput": {"hookEventNa
 NG: rules/review-page.md がない
 ```
 - GREEN: run-tests.sh すべて PASS(HOOK_PYTHON=/usr/bin/python3 の test-hooks.sh も OK)
+
+### Task 5(導入, 2026-12-04)
+- setup 成功。8447 → 127.0.0.1:4790 が加わり、既存の 8443〜8446・8444 は残った。launchd は running(/opt/homebrew/bin/python3)
+- tailnet 経由の curl: ページ 200、demo.mp4 に Range で 206、一覧 200、.base-url 404
+- 見つけた不具合: .m4a の Content-Type が audio/mp4a-latm(macOS の mimetypes)。テスト s6 を足して RED を確認してから直した
+```
+NG(s6): v.m4a の Content-Type が audio/mp4 でない: audio/mp4a-latm
+```
+- launchctl kickstart -k の後も 200、m4a は audio/mp4

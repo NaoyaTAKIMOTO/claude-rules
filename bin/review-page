@@ -169,6 +169,10 @@ def make_handler(root: str):
     class Handler(SimpleHTTPRequestHandler):
         """root の中だけを返す。Range(1区間)に 206 で応える。一覧表示と . で始まる名前は 404。"""
 
+        # iOS Safari が再生できる型にそろえる(macOS の mimetypes は .m4a を audio/mp4a-latm にする)
+        extensions_map = dict(SimpleHTTPRequestHandler.extensions_map, **{
+            ".m4a": "audio/mp4", ".mp4": "video/mp4", ".mov": "video/quicktime", ".mp3": "audio/mpeg"})
+
         def __init__(self, *a, **kw):
             super().__init__(*a, directory=root, **kw)
 
