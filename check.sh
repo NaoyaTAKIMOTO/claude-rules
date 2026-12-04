@@ -41,7 +41,7 @@ if [[ "$f" == *.md ]]; then
     scheduled.md)
       kws=("[定期実行]" 指示文そのもの 無視する 確認する場面 docs/log.md) ;;
     review-page.md)
-      kws=("review-page new" "review-page publish" tailnet funnel コミットしない) ;;
+      kws=("review-page new" "review-page publish" tailnet funnel コミットしない シンボリックリンク) ;;
     handoff.md)
       kws=(引き継ぎ資料 大目的 完了条件 次の一手 docs/handoff/ "~/.claude/handoffs/" 手を止める) ;;
     *) echo "NG: $f の必須語の一覧がない"; exit 1 ;;

@@ -276,3 +276,13 @@ NG: 必須語「最初の返答」がない
 - 試験の前提の誤り: handoff.md の文面に両方の置き場所が入るので、置き場所の確かめ方を「置き場所:」の行に絞った。macOS の /private/var も考慮した
 - 見送り: 窓が 40 万より小さいモデルの扱い、サブディレクトリから動いたときのプロジェクト settings、クラウドへの付け足し(本文の1行で足りる)
 - 確認: 登録直後に Orca の別のセッションで 87%(349,588 / 400,000)として文面が届いた。使い捨ての claude -p では、起動時の環境変数の窓(10 万)が hook に届かず発火しなかった(手で再生すると発火する)。窓は settings で揃える方針で問題ない
+
+## 2026-12-04 確認ページを iPhone から見る仕組み(review-page)
+- 設計: docs/plans/2026-12-04-review-pages-design.md、計画: docs/plans/2026-12-04-review-pages-plan.md
+- ユーザーの判断: 見せる経路は Tailscale(tailnet の中だけ)。Orca の公開リンク(URL を知れば誰でも見られる)は使わない。作り方は案A(決まったフォルダを1つの URL で見せる)
+- 失敗: `tailscale serve --https=8447 <フォルダ>` は `Path serving is not supported on macOS due to sandbox restrictions.` で使えなかった(アプリ版の Tailscale)。設計の代わりの形として、127.0.0.1:4790 の手元サーバーを launchd で常駐させ、8447 から proxy する形にした
+- 判断: Python の http.server は Range に応えず、iOS Safari は動画に Range を使うので、Range(1区間)を自前で扱った。macOS の mimetypes は .m4a を audio/mp4a-latm にするので、型をそろえた(導入時に見つけ、テストを足して直した)
+- 判断: hook の判定は、仕様の「tailscale があり 8447 の serve が設定済み」ではなく、setup が書く `~/review-pages/.base-url` があるかで代用する(毎回 tailscale に問い合わせると hook が遅くなるため)。開けないときは決まりが setup を案内する
+- 最終レビュー(別のエージェント、Opus): Important 2(Host を確かめず DNS rebinding で読まれうる / setup が起動を確かめない・venv の python を拾う)を直した。シンボリックリンクの素材が配信されないことを決まりに書いた(Minor から上げた)
+- 見送った小さな指摘: tailscale serve が承認待ちで止まると setup も黙って止まる / `.` で始まるリポジトリ名 / 長いテーマ名で ENAMETOOLONG / 2つのセッションが同時に new すると FileExistsError / `%00` で応答なしに切れる / `bytes=100-50` に 416 を返す(RFC では 200)/ symlink と bytes=-N のテストがない
+- 導入: Mac で setup を実行。既存の serve(8443〜8446・8444)は残った。tailnet 経由で、ページ 200、動画の Range 206、.base-url 404、知らない Host は 403、再起動後も 200

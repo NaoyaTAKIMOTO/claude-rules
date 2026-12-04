@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -193,7 +194,21 @@ def make_handler(root: str):
                 return None
             return path
 
+        def host_ok(self) -> bool:
+            """DNS rebinding を防ぐ。127.0.0.1・localhost・.base-url のホストだけを通す。"""
+            host = urllib.parse.urlsplit("//" + (self.headers.get("Host") or "")).hostname or ""
+            allowed = {"127.0.0.1", "localhost"}
+            try:
+                with open(os.path.join(root, ".base-url"), encoding="utf-8") as f:
+                    allowed.add((urllib.parse.urlsplit(f.read().strip()).hostname or "").lower())
+            except OSError:
+                pass
+            return host.lower() in allowed
+
         def send_head(self):
+            if not self.host_ok():
+                self.send_error(403)
+                return None
             path = self.resolve()
             if path is None:
                 self.send_error(404)
@@ -256,6 +271,39 @@ def cmd_serve(args) -> None:
 
 
 LABEL = "com.naoyatakimoto.review-pages"
+# launchd に渡す python。PATH の先頭(venv や uv の python)は消えることがあるので、決まった場所を先に探す
+PYTHONS = ("/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3")
+
+
+def stable_python() -> str:
+    for p in PYTHONS:
+        if os.access(p, os.X_OK):
+            return p
+    return shutil.which("python3") or sys.executable
+
+
+def bootstrap(domain: str, plist: str) -> None:
+    """bootout の直後は片付いておらず失敗することがある(5: Input/output error)。数回やり直す。"""
+    err = ""
+    for _ in range(5):
+        r = subprocess.run(["launchctl", "bootstrap", domain, plist], capture_output=True, text=True)
+        if r.returncode == 0:
+            return
+        err = (r.stderr or r.stdout).strip()
+        time.sleep(1)
+    die("launchctl bootstrap に失敗: " + err)
+
+
+def wait_server(port: int, log: str, seconds: float = 5) -> None:
+    import urllib.request
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        try:
+            urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=1).close()
+            return
+        except OSError:
+            time.sleep(0.2)
+    die("サーバーが起動しない(127.0.0.1:%d)。%s を見る" % (port, log))
 
 
 def cmd_setup(args) -> None:
@@ -270,7 +318,8 @@ def cmd_setup(args) -> None:
     agents = os.environ.get("LAUNCH_AGENTS_DIR") or os.path.expanduser("~/Library/LaunchAgents")
     os.makedirs(agents, exist_ok=True)
     plist = os.path.join(agents, LABEL + ".plist")
-    python = shutil.which("python3") or sys.executable  # Homebrew の更新で変わらない方を選ぶ
+    python = stable_python()
+    log = os.path.join(root, ".serve.log")  # . で始まるので配信されない
     with open(plist, "wb") as f:
         plistlib.dump({
             "Label": LABEL,
@@ -278,12 +327,12 @@ def cmd_setup(args) -> None:
                                  "--port", str(args.port), "--root", root],
             "RunAtLoad": True,
             "KeepAlive": True,
+            "StandardErrorPath": log,
         }, f)
     domain = "gui/%d" % os.getuid()
     subprocess.run(["launchctl", "bootout", "%s/%s" % (domain, LABEL)], capture_output=True)
-    r = subprocess.run(["launchctl", "bootstrap", domain, plist], capture_output=True, text=True)
-    if r.returncode != 0:
-        die("launchctl bootstrap に失敗: " + r.stderr.strip())
+    bootstrap(domain, plist)
+    wait_server(args.port, log)
     r = subprocess.run([tailscale, "serve", "--bg", "--https=%d" % args.https_port,
                         "http://127.0.0.1:%d" % args.port], capture_output=True, text=True)
     if r.returncode != 0:

@@ -87,6 +87,11 @@ for p in "/../secret.txt" "/%2e%2e/secret.txt" "/demo/../../secret.txt"; do
   code "$u$p" > /dev/null; grep -q secret "$work/body" && ng s4 "root の外が読める: $p"
 done
 [ "$(code "$u/.base-url")" = 404 ] || ng s4b ".base-url が 404 でない"
+# DNS rebinding を防ぐ: 知らない Host は 403。127.0.0.1・localhost・.base-url のホストは通す
+[ "$(code -H "Host: evil.example:$port" "$u/")" = 403 ] || ng h1 "知らない Host に 403 を返さない"
+[ "$(code -H "Host: localhost:$port" "$u/")" = 200 ] || ng h2 "localhost が通らない"
+[ "$(code -H "Host: h.ts.net:8447" "$u/")" = 200 ] || ng h3 ".base-url のホストが通らない"
+[ "$(code -H "Host: H.TS.NET" "$u/")" = 200 ] || ng h4 "大文字・ポートなしのホストが通らない"
 # iOS Safari が再生できる Content-Type を返す(macOS の mimetypes は .m4a を audio/mp4a-latm にする)
 for pair in "v.m4a audio/mp4" "v.mp4 video/mp4" "v.mov video/quicktime" "v.mp3 audio/mpeg"; do
   set -- $pair; : > "$d1/$1"
@@ -106,12 +111,24 @@ else
 fi
 kill "$spid" 2>/dev/null; wait "$spid" 2>/dev/null
 
-# --- setup(偽の launchctl と tailscale で、呼び出しを記録して確かめる) ---
+# --- setup(偽の launchctl と tailscale。偽の bootstrap は plist の ProgramArguments を本当に起動する) ---
 py=$(command -v python3)
 fake="$work/fakebin"; mkdir -p "$fake" "$work/notail"
 cat > "$fake/launchctl" <<EOF
 #!/bin/sh
 echo "launchctl \$*" >> "$work/calls.log"
+case "\$1" in
+  bootout) [ -f "$work/srv.pid" ] && kill "\$(cat "$work/srv.pid")" 2>/dev/null; rm -f "$work/srv.pid" ;;
+  bootstrap)
+    if [ "\${FAKE_LC_MODE:-}" = failonce ] && [ ! -f "$work/failed-once" ]; then
+      touch "$work/failed-once"; echo "Bootstrap failed: 5: Input/output error" >&2; exit 5
+    fi
+    [ "\${FAKE_LC_MODE:-}" = nostart ] && exit 0
+    "$py" -c 'import plistlib,subprocess,sys
+a = plistlib.load(open(sys.argv[1], "rb"))["ProgramArguments"]
+print(subprocess.Popen(a, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True).pid)' "\$3" > "$work/srv.pid" ;;
+esac
+exit 0
 EOF
 cat > "$fake/tailscale" <<EOF
 #!/bin/sh
@@ -119,23 +136,29 @@ echo "tailscale \$*" >> "$work/calls.log"
 [ "\$1" = status ] && echo '{"Self":{"DNSName":"h.ts.net."}}'
 exit 0
 EOF
-chmod +x "$fake/launchctl" "$fake/tailscale"
+printf '#!/bin/sh\nexit 1\n' > "$fake/python3"  # venv などの python3 が PATH の先頭にある場合を真似る
+chmod +x "$fake/launchctl" "$fake/tailscale" "$fake/python3"
 cp "$fake/launchctl" "$work/notail/"
+trap '[ -f "$work/srv.pid" ] && kill "$(cat "$work/srv.pid")" 2>/dev/null; rm -rf -- "${work:?}"' EXIT
 export LAUNCH_AGENTS_DIR="$work/agents"
+sport=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 rm -f "$root/.base-url"
-setup() { PATH="$1:/usr/bin:/bin" "$py" "$RP" setup > "$work/setup.out" 2>&1; }
+setup() { PATH="$1:/usr/bin:/bin" "$py" "$RP" setup --port "$sport" > "$work/setup.out" 2>&1; }
 setup "$fake"; rc=$?
 [ "$rc" -eq 0 ] || ng u0 "setup が失敗: $(cat "$work/setup.out")"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$sport/")" = 200 ] || ng u0b "setup の後にサーバーが応えない"
 plist="$LAUNCH_AGENTS_DIR/com.naoyatakimoto.review-pages.plist"
-"$py" - "$plist" "$root" <<'PY' || ng u1 "plist の中身が違う"
+"$py" - "$plist" "$root" "$sport" "$fake/python3" <<'PY' || ng u1 "plist の中身が違う"
 import plistlib, sys
 d = plistlib.load(open(sys.argv[1], "rb"))
 a = d["ProgramArguments"]
-ok = "serve" in a and "4790" in a and sys.argv[2] in a and d["RunAtLoad"] and d["KeepAlive"]
+ok = "serve" in a and sys.argv[3] in a and sys.argv[2] in a and d["RunAtLoad"] and d["KeepAlive"]
+ok = ok and d.get("StandardErrorPath") == sys.argv[2] + "/.serve.log"
+ok = ok and a[0] != sys.argv[4]  # PATH の先頭の python3(venv など)を使わない
 sys.exit(0 if ok else 1)
 PY
 calls=$(cat "$work/calls.log" 2>/dev/null)
-has u2 "tailscale serve --bg --https=8447 http://127.0.0.1:4790" "$calls"
+has u2 "tailscale serve --bg --https=8447 http://127.0.0.1:$sport" "$calls"
 has u2b "launchctl bootstrap gui/" "$calls"
 hasnt u2c funnel "$calls"
 [ "$(cat "$root/.base-url" 2>/dev/null)" = "https://h.ts.net:8447" ] || ng u3 ".base-url が違う: $(cat "$root/.base-url" 2>/dev/null)"
@@ -145,6 +168,15 @@ setup "$fake"; rc=$?
 [ "$(ls "$LAUNCH_AGENTS_DIR" | wc -l | tr -d ' ')" = 1 ] || ng u4b "plist が1つでない"
 setup "$work/notail"; rc=$?
 [ "$rc" -eq 2 ] || ng u5 "tailscale がないのに終了コード 2 でない: $rc"
+# bootout の直後の bootstrap が一度失敗しても、やり直して成功する
+: > "$work/calls.log"
+FAKE_LC_MODE=failonce setup "$fake"; rc=$?
+[ "$rc" -eq 0 ] || ng u6 "bootstrap の一時的な失敗でやり直さない: $(cat "$work/setup.out")"
+[ "$(grep -c 'launchctl bootstrap' "$work/calls.log")" -ge 2 ] || ng u6b "bootstrap をやり直していない"
+# サーバーが起動しなければ、成功と言わない
+FAKE_LC_MODE=nostart setup "$fake"; rc=$?
+[ "$rc" -ne 0 ] || ng u7 "サーバーが起動しないのに成功した"
+has u7b "起動" "$(cat "$work/setup.out")"
 
 [ "$fail" -eq 0 ] && echo OK
 exit "$fail"
