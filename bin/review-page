@@ -5,6 +5,7 @@
   review-page publish <フォルダ>           一覧を作り直し、iPhone で開く URL を出す
   review-page prune --days N [--dry-run]   N 日より前のページを消す
   review-page serve --port P [--root DIR]  127.0.0.1 だけで配信する(launchd が動かす)
+  review-page setup                        launchd と tailscale serve(8447)を整える
 """
 import argparse
 import datetime
@@ -250,6 +251,51 @@ def cmd_serve(args) -> None:
     httpd.serve_forever()
 
 
+LABEL = "com.naoyatakimoto.review-pages"
+
+
+def cmd_setup(args) -> None:
+    """常駐(launchd)と tailnet への公開(tailscale serve)を整える。何度実行してもよい。funnel は使わない。"""
+    import json
+    import plistlib
+    tailscale = shutil.which("tailscale")
+    if not tailscale:
+        die("tailscale が見つからない。Tailscale を入れた Mac で実行する", 2)
+    root = root_dir()
+    os.makedirs(root, exist_ok=True)
+    agents = os.environ.get("LAUNCH_AGENTS_DIR") or os.path.expanduser("~/Library/LaunchAgents")
+    os.makedirs(agents, exist_ok=True)
+    plist = os.path.join(agents, LABEL + ".plist")
+    python = shutil.which("python3") or sys.executable  # Homebrew の更新で変わらない方を選ぶ
+    with open(plist, "wb") as f:
+        plistlib.dump({
+            "Label": LABEL,
+            "ProgramArguments": [python, os.path.realpath(__file__), "serve",
+                                 "--port", str(args.port), "--root", root],
+            "RunAtLoad": True,
+            "KeepAlive": True,
+        }, f)
+    domain = "gui/%d" % os.getuid()
+    subprocess.run(["launchctl", "bootout", "%s/%s" % (domain, LABEL)], capture_output=True)
+    r = subprocess.run(["launchctl", "bootstrap", domain, plist], capture_output=True, text=True)
+    if r.returncode != 0:
+        die("launchctl bootstrap に失敗: " + r.stderr.strip())
+    r = subprocess.run([tailscale, "serve", "--bg", "--https=%d" % args.https_port,
+                        "http://127.0.0.1:%d" % args.port], capture_output=True, text=True)
+    if r.returncode != 0:
+        die("tailscale serve に失敗: " + (r.stderr or r.stdout).strip())
+    r = subprocess.run([tailscale, "status", "--json"], capture_output=True, text=True)
+    try:
+        dns = json.loads(r.stdout)["Self"]["DNSName"].rstrip(".")
+    except (ValueError, KeyError, TypeError):
+        die("tailscale status から DNS 名が取れない")
+    base = "https://%s:%d" % (dns, args.https_port)
+    with open(os.path.join(root, ".base-url"), "w", encoding="utf-8") as f:
+        f.write(base + "\n")
+    write_index(root)
+    print(base + "/")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="review-page", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -269,6 +315,10 @@ def main() -> None:
     p.add_argument("--port", type=int, required=True)
     p.add_argument("--root")
     p.set_defaults(func=cmd_serve)
+    p = sub.add_parser("setup")
+    p.add_argument("--port", type=int, default=4790)
+    p.add_argument("--https-port", type=int, default=8447)
+    p.set_defaults(func=cmd_setup)
     args = ap.parse_args()
     args.func(args)
 

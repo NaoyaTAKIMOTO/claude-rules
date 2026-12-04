@@ -100,5 +100,45 @@ else
 fi
 kill "$spid" 2>/dev/null; wait "$spid" 2>/dev/null
 
+# --- setup(偽の launchctl と tailscale で、呼び出しを記録して確かめる) ---
+py=$(command -v python3)
+fake="$work/fakebin"; mkdir -p "$fake" "$work/notail"
+cat > "$fake/launchctl" <<EOF
+#!/bin/sh
+echo "launchctl \$*" >> "$work/calls.log"
+EOF
+cat > "$fake/tailscale" <<EOF
+#!/bin/sh
+echo "tailscale \$*" >> "$work/calls.log"
+[ "\$1" = status ] && echo '{"Self":{"DNSName":"h.ts.net."}}'
+exit 0
+EOF
+chmod +x "$fake/launchctl" "$fake/tailscale"
+cp "$fake/launchctl" "$work/notail/"
+export LAUNCH_AGENTS_DIR="$work/agents"
+rm -f "$root/.base-url"
+setup() { PATH="$1:/usr/bin:/bin" "$py" "$RP" setup > "$work/setup.out" 2>&1; }
+setup "$fake"; rc=$?
+[ "$rc" -eq 0 ] || ng u0 "setup が失敗: $(cat "$work/setup.out")"
+plist="$LAUNCH_AGENTS_DIR/com.naoyatakimoto.review-pages.plist"
+"$py" - "$plist" "$root" <<'PY' || ng u1 "plist の中身が違う"
+import plistlib, sys
+d = plistlib.load(open(sys.argv[1], "rb"))
+a = d["ProgramArguments"]
+ok = "serve" in a and "4790" in a and sys.argv[2] in a and d["RunAtLoad"] and d["KeepAlive"]
+sys.exit(0 if ok else 1)
+PY
+calls=$(cat "$work/calls.log" 2>/dev/null)
+has u2 "tailscale serve --bg --https=8447 http://127.0.0.1:4790" "$calls"
+has u2b "launchctl bootstrap gui/" "$calls"
+hasnt u2c funnel "$calls"
+[ "$(cat "$root/.base-url" 2>/dev/null)" = "https://h.ts.net:8447" ] || ng u3 ".base-url が違う: $(cat "$root/.base-url" 2>/dev/null)"
+has u3b "https://h.ts.net:8447" "$(cat "$work/setup.out")"
+setup "$fake"; rc=$?
+[ "$rc" -eq 0 ] || ng u4 "2回目の setup が失敗: $(cat "$work/setup.out")"
+[ "$(ls "$LAUNCH_AGENTS_DIR" | wc -l | tr -d ' ')" = 1 ] || ng u4b "plist が1つでない"
+setup "$work/notail"; rc=$?
+[ "$rc" -eq 2 ] || ng u5 "tailscale がないのに終了コード 2 でない: $rc"
+
 [ "$fail" -eq 0 ] && echo OK
 exit "$fail"

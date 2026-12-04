@@ -166,3 +166,16 @@ NG(s2b) NG(s2c) NG(s2d) NG(s3) NG(s3b) NG(s3c) NG(s3d) NG(s3e): (serve がなく
 NG(s4b): .base-url が 404 でない
 ```
 - GREEN: test-review-page.sh OK。s5 は bind を 0.0.0.0 に変えると `NG(s5): LAN の IP(10.32.2.54)から読める` になることを確かめた(変更は戻した)
+
+### Task 3(RED, 2026-12-04)
+```
+FileNotFoundError: ... agents/com.naoyatakimoto.review-pages.plist
+NG(u1): plist の中身が違う
+NG(u2): 「tailscale serve --bg --https=8447 http://127.0.0.1:4790」がない
+NG(u2b): 「launchctl bootstrap gui/」がない
+NG(u3): .base-url が違う
+NG(u3b): ... invalid choice: 'setup'
+NG(u4): 2回目の setup が失敗 / NG(u4b): plist が1つでない
+```
+- u5 は RED の時点で argparse の終了コード 2 によりたまたま通っていた。実装後は「tailscale が見つからない」で 2 を返す
+- GREEN: test-review-page.sh OK
