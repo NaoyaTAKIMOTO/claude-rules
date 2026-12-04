@@ -40,6 +40,8 @@ if [[ "$f" == *.md ]]; then
       kws=("mq submit" "--timeout 7000" 待ち直す "mq hold" e2e-speed) ;;
     scheduled.md)
       kws=("[定期実行]" 指示文そのもの 無視する 確認する場面 docs/log.md) ;;
+    review-page.md)
+      kws=("review-page new" "review-page publish" tailnet funnel コミットしない) ;;
     handoff.md)
       kws=(引き継ぎ資料 大目的 完了条件 次の一手 docs/handoff/ "~/.claude/handoffs/" 手を止める) ;;
     *) echo "NG: $f の必須語の一覧がない"; exit 1 ;;

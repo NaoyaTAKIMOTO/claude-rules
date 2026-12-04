@@ -125,6 +125,11 @@ has s2 "統合ブランチは develop(ルールの dev はこれを指す)" "$(s
 has s3 "統合ブランチ(dev / develop)はまだない" "$(ss "$work/home-nomq" "$work/own-nodev")"
 none s4 "$(ss "$work/home-nomq" "$work/other")"
 has s5 "--timeout 7000" "$(ss "$work/home-mq" "$work/other")"
+# 確認ページの決まりは、setup 済み(.base-url がある)の Mac の自分のリポジトリでだけ渡す
+mkdir -p "$work/home-rp/review-pages" && echo https://h.ts.net:8447 > "$work/home-rp/review-pages/.base-url"
+has v1 "review-page publish" "$(ss "$work/home-rp" "$own")"
+none v2 "$(ss "$work/home-rp" "$work/other")"
+case "$(ss "$work/home-nomq" "$own")" in *review-page*) echo "NG(v3): setup 前なのに渡した"; fail=1 ;; esac
 has u1 指示文そのもの "$(up '[定期実行] 依存を更新する')"
 has u2 指示文そのもの "$(up '  [定期実行] x')"
 none u3 "$(up '今日は [定期実行] の話')"

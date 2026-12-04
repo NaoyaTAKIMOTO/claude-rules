@@ -39,13 +39,23 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
 | hook | 働き |
 |---|---|
 | `hooks/pretool_bash.py`(PreToolUse・Bash) | `rules/guards.md` の操作(force push、main・dev への直接コミット、`--merge` 以外の PR マージ、動画・音声のコミット)を止め、該当する行を理由として示す |
-| `hooks/session_start.py`(SessionStart) | 対象のリポジトリかどうかと統合ブランチ(dev / develop)を伝える。mq がある Mac では `rules/heavy-jobs.md` を渡す |
+| `hooks/session_start.py`(SessionStart) | 対象のリポジトリかどうかと統合ブランチ(dev / develop)を伝える。mq がある Mac では `rules/heavy-jobs.md` を、`review-page setup` 済みの Mac の自分のリポジトリでは `rules/review-page.md` を渡す |
 | `hooks/prompt_submit.py`(UserPromptSubmit) | 指示文が `[定期実行]` で始まるときだけ `rules/scheduled.md` を渡す |
 | `hooks/context_watch.py`(PostToolUse) | コンテキストの使用量が 70% を超えたら、`rules/handoff.md` と引き継ぎ資料の置き場所を1セッションに1回渡す。圧縮から戻ったときは SessionStart が渡し直す。サブエージェントでは動かない。すべてのリポジトリで働く(置き場所は、自分のリポジトリなら `docs/handoff/`、それ以外は `~/.claude/handoffs/`) |
 
 hook の中で例外が起きたときは、何もせずに通します(作業を止めない側に倒す)。
 
 使用量は、hook の入力にないので、transcript の末尾にある直近の応答の usage(`input + cache_read + cache_creation`)から推定します。割合の分母(窓)は、環境変数 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` → settings の `modelSettings.<モデル>.autoCompactWindow` → `autoCompactWindow` → 20 万の順に決めます。Claude Code の自動圧縮と揃えるため、`register.py` は settings.json に `autoCompactWindow: 400000` を足します(すでに値があれば変えません)。
+
+## 確認ページ(iPhone から見る)
+
+動作確認の説明・スクショ・動画・音声を1枚の HTML にまとめ、Tailscale の tailnet の中だけで iPhone から見られるようにします。`bin/review-page` が作成・一覧・配信を受け持ちます。
+
+1. Mac で一度だけ `~/claude-rules/bin/review-page setup` を実行します。launchd が `127.0.0.1:4790` で配信を常駐させ、`tailscale serve` が `https://<Mac の名前>.<tailnet>.ts.net:8447/` から中継します(tailnet の外には出しません)
+2. セッションは `review-page new "<テーマ>"` → 素材を置く → `review-page publish <フォルダ>` の順で作り、出た URL を返答に書きます
+3. ページは `~/review-pages/<リポジトリ>/<日時-テーマ>/` に置かれ、一番上の URL が新しい順の一覧です。古いものは `review-page prune --days 30` で消せます
+
+macOS のアプリ版の Tailscale はフォルダを直接配信できない(sandbox の制限)ため、手元のサーバーを中継する形にしています。iPhone の Safari が動画に Range 要求を使うので、サーバーは Range に応えます。
 
 ## クラウドでの設定
 

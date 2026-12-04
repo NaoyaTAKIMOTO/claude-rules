@@ -1,4 +1,5 @@
-"""SessionStart の hook。対象のリポジトリかどうかと統合ブランチを伝え、mq がある Mac では重いジョブの決まりを渡す。"""
+"""SessionStart の hook。対象のリポジトリかどうかと統合ブランチを伝え、mq がある Mac では重いジョブの決まりを、
+review-page setup 済みの Mac では確認ページの決まりを渡す。"""
 import os
 import shutil
 import sys
@@ -28,11 +29,21 @@ def has_mq() -> bool:
     return bool(shutil.which("mq")) or os.access(os.path.expanduser("~/.local/bin/mq"), os.X_OK)
 
 
+def has_review_pages() -> bool:
+    """review-page setup 済み(.base-url がある)か。"""
+    root = os.environ.get("REVIEW_PAGES_ROOT") or os.path.expanduser("~/review-pages")
+    return os.path.isfile(os.path.join(root, ".base-url"))
+
+
 def main() -> None:
     ev = read_event()
-    parts = [repo_line(ev.get("cwd") or os.getcwd())]
+    cwd = ev.get("cwd") or os.getcwd()
+    line = repo_line(cwd)
+    parts = [line]
     if has_mq():
         parts.append(rules_file("heavy-jobs.md").strip())
+    if line and has_review_pages():  # 自分のリポジトリでだけ渡す
+        parts.append(rules_file("review-page.md").strip())
     sid = ev.get("session_id") or ""
     if ev.get("source") == "compact":  # 圧縮で決まりが要約から抜けないように渡し直す
         marker = scheduled_marker(sid)

@@ -179,3 +179,10 @@ NG(u4): 2回目の setup が失敗 / NG(u4b): plist が1つでない
 ```
 - u5 は RED の時点で argparse の終了コード 2 によりたまたま通っていた。実装後は「tailscale が見つからない」で 2 を返す
 - GREEN: test-review-page.sh OK
+
+### Task 4(RED, 2026-12-04)
+```
+NG(v1): 「review-page publish」がない: {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "このリポジトリ(own)は共通ルールの対象。統合ブランチは dev"}}
+NG: rules/review-page.md がない
+```
+- GREEN: run-tests.sh すべて PASS(HOOK_PYTHON=/usr/bin/python3 の test-hooks.sh も OK)
