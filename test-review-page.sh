@@ -62,5 +62,43 @@ has r1b "古い" "$(cat "$work/dry.txt")"
 [ -d "$d1" ] || ng r1d "今日のページが消えた"
 hasnt r1e "古い" "$(cat "$root/index.html")"
 
+# --- serve ---
+port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+"$RP" serve --port "$port" --root "$root" > "$work/serve.log" 2>&1 &
+spid=$!
+for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.1; done
+u="http://127.0.0.1:$port"
+code() { curl -s --path-as-is -o "$work/body" -w '%{http_code}' "$@"; }
+rel=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "demo/$(basename "$d1")")
+[ "$(code "$u/$rel/index.html")" = 200 ] || ng s1 "日本語のパスが 200 にならない"
+head -c 1000 /dev/zero > "$d1/a.bin"
+c=$(curl -s -o "$work/body" -D "$work/hdr" -w '%{http_code}' -H 'Range: bytes=0-99' "$u/$rel/a.bin")
+[ "$c" = 206 ] || ng s2 "Range に 206 を返さない: $c"
+grep -qi '^content-range: bytes 0-99/1000' "$work/hdr" || ng s2b "Content-Range が違う: $(cat "$work/hdr")"
+[ "$(wc -c < "$work/body" | tr -d ' ')" = 100 ] || ng s2c "本体が 100 バイトでない"
+grep -qi '^accept-ranges: bytes' "$work/hdr" || ng s2d "Accept-Ranges がない"
+[ "$(code -H 'Range: bytes=900-' "$u/$rel/a.bin")" = 206 ] || ng s3 "bytes=900- が 206 でない"
+[ "$(wc -c < "$work/body" | tr -d ' ')" = 100 ] || ng s3b "bytes=900- の本体が 100 バイトでない"
+[ "$(code -H 'Range: bytes=5000-' "$u/$rel/a.bin")" = 416 ] || ng s3c "範囲外が 416 でない"
+[ "$(code "$u/$rel/a.bin")" = 200 ] || ng s3d "Range なしが 200 でない"
+[ "$(wc -c < "$work/body" | tr -d ' ')" = 1000 ] || ng s3e "Range なしの本体が 1000 バイトでない"
+echo secret > "$HOME/secret.txt"
+for p in "/../secret.txt" "/%2e%2e/secret.txt" "/demo/../../secret.txt"; do
+  code "$u$p" > /dev/null; grep -q secret "$work/body" && ng s4 "root の外が読める: $p"
+done
+[ "$(code "$u/.base-url")" = 404 ] || ng s4b ".base-url が 404 でない"
+lan=$(python3 -c 'import socket
+s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+try:
+    s.connect(("192.0.2.1", 9)); print(s.getsockname()[0])
+except OSError:
+    pass')
+if [ -n "$lan" ] && [ "${lan#127.}" = "$lan" ]; then
+  curl -s -o /dev/null --max-time 2 "http://$lan:$port/" && ng s5 "LAN の IP($lan)から読める"
+else
+  echo "注意(s5): LAN の IP が取れず、確かめていない"
+fi
+kill "$spid" 2>/dev/null; wait "$spid" 2>/dev/null
+
 [ "$fail" -eq 0 ] && echo OK
 exit "$fail"

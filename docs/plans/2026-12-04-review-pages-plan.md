@@ -157,3 +157,12 @@ NG(r1b) NG(r1c) NG(r1d): prune がない
 ```
 - 実装後に p2e だけ NG。テストの誤り(1つ目の名前が2つ目の名前の先頭部分で、find が2つ目の href の中に当たった)。href の `/"` まで含めて探すよう直した。あわせて、分をまたぐと n2 が揺れるので REVIEW_PAGE_NOW で時刻を固定した
 - GREEN: run-tests.sh すべて PASS
+
+### Task 2(RED, 2026-12-04)
+```
+NG(s1): 日本語のパスが 200 にならない
+NG(s2): Range に 206 を返さない: 000
+NG(s2b) NG(s2c) NG(s2d) NG(s3) NG(s3b) NG(s3c) NG(s3d) NG(s3e): (serve がなく接続できない)
+NG(s4b): .base-url が 404 でない
+```
+- GREEN: test-review-page.sh OK。s5 は bind を 0.0.0.0 に変えると `NG(s5): LAN の IP(10.32.2.54)から読める` になることを確かめた(変更は戻した)

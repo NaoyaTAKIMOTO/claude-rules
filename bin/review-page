@@ -4,6 +4,7 @@
   review-page new <テーマ> [--repo NAME]   ページのフォルダとひな形を作り、パスを出す
   review-page publish <フォルダ>           一覧を作り直し、iPhone で開く URL を出す
   review-page prune --days N [--dry-run]   N 日より前のページを消す
+  review-page serve --port P [--root DIR]  127.0.0.1 だけで配信する(launchd が動かす)
 """
 import argparse
 import datetime
@@ -157,6 +158,98 @@ def cmd_prune(args) -> None:
         write_index(root)
 
 
+RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
+CHUNK = 64 * 1024
+
+
+def make_handler(root: str):
+    from http.server import SimpleHTTPRequestHandler
+
+    class Handler(SimpleHTTPRequestHandler):
+        """root の中だけを返す。Range(1区間)に 206 で応える。一覧表示と . で始まる名前は 404。"""
+
+        def __init__(self, *a, **kw):
+            super().__init__(*a, directory=root, **kw)
+
+        def log_message(self, fmt, *args):  # launchd のログを増やさない
+            pass
+
+        def list_directory(self, path):
+            self.send_error(404)
+            return None
+
+        def resolve(self):
+            raw = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+            if any(p.startswith(".") for p in raw.split("/") if p):
+                return None
+            path = os.path.realpath(self.translate_path(self.path))
+            real_root = os.path.realpath(root)
+            if path != real_root and not path.startswith(real_root + os.sep):
+                return None
+            return path
+
+        def send_head(self):
+            path = self.resolve()
+            if path is None:
+                self.send_error(404)
+                return None
+            if os.path.isdir(path):
+                return super().send_head()
+            try:
+                f = open(path, "rb")
+            except OSError:
+                self.send_error(404)
+                return None
+            size = os.fstat(f.fileno()).st_size
+            start, end = 0, size - 1
+            m = RANGE_RE.match(self.headers.get("Range", "").strip())
+            if m and (m.group(1) or m.group(2)):
+                if m.group(1):
+                    start = int(m.group(1))
+                    end = min(int(m.group(2)), size - 1) if m.group(2) else size - 1
+                else:  # bytes=-N(末尾の N バイト)
+                    start = max(size - int(m.group(2)), 0)
+                if start >= size or start > end:
+                    f.close()
+                    self.send_response(416)
+                    self.send_header("Content-Range", "bytes */%d" % size)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return None
+                self.send_response(206)
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+            else:
+                self.send_response(200)
+            self.send_header("Content-Type", self.guess_type(path))
+            self.send_header("Content-Length", str(end - start + 1 if size else 0))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            f.seek(start)
+            self._remaining = end - start + 1 if size else 0
+            return f
+
+        def copyfile(self, source, outputfile):
+            left = getattr(self, "_remaining", None)
+            while left is None or left > 0:
+                buf = source.read(CHUNK if left is None else min(CHUNK, left))
+                if not buf:
+                    break
+                outputfile.write(buf)
+                if left is not None:
+                    left -= len(buf)
+
+    return Handler
+
+
+def cmd_serve(args) -> None:
+    from http.server import ThreadingHTTPServer
+    root = os.path.abspath(args.root or root_dir())
+    os.makedirs(root, exist_ok=True)
+    httpd = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(root))
+    httpd.serve_forever()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="review-page", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -172,6 +265,10 @@ def main() -> None:
     p.add_argument("--days", type=int, required=True)
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=cmd_prune)
+    p = sub.add_parser("serve")
+    p.add_argument("--port", type=int, required=True)
+    p.add_argument("--root")
+    p.set_defaults(func=cmd_serve)
     args = ap.parse_args()
     args.func(args)
 
