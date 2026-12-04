@@ -48,7 +48,7 @@
   - `review-page prune --days N [--dry-run]` → フォルダ名の日付が N 日より前のページを消し(dry-run は一覧を出すだけ)、一覧を作り直す
   - テンプレートの枠: 概要 / 図解(インライン SVG)/ スクショ(`<img>`)/ 動画(`<video controls playsinline preload="metadata">`)/ 音声(`<audio controls>`)/ 確かめてほしいこと(チェックリスト)。使わない枠は消す旨のコメント
 
-- [ ] **Step 1: 失敗するテストを書く** — `test-review-page.sh`(HOME と REVIEW_PAGES_ROOT を一時フォルダに)
+- [x] **Step 1: 失敗するテストを書く** — `test-review-page.sh`(HOME と REVIEW_PAGES_ROOT を一時フォルダに)
   - n1: `new "計測 の確認" --repo demo` の出力が `$root/demo/` で始まり `-計測-の確認` で終わり、`index.html` に `<title>計測 の確認</title>` がある
   - n2: 同じ引数で2回目は末尾が `-計測-の確認-2`
   - n3: git の worktree の中で `--repo` なしなら、本体のリポジトリ名のフォルダに作る
@@ -144,3 +144,16 @@
 
 ## 進捗
 (テストの失敗出力と確認結果をここに貼る)
+
+### Task 1(RED, 2026-12-04)
+```
+NG(n1): パスが違う: test-review-page.sh: line 21: .../bin/review-page: No such file or directory
+NG(n2): 2回目に -2 が付かない: ... No such file or directory
+NG(n3): worktree で本体の名前にならない: ... No such file or directory
+NG(n4): / が - にならない: ... No such file or directory
+NG(p1): .base-url なしで終了コード 2 にならない: 127
+NG(p2): URL が違う / NG(p2b): 一覧がない / NG(p2e): 新しい順でない
+NG(r1b) NG(r1c) NG(r1d): prune がない
+```
+- 実装後に p2e だけ NG。テストの誤り(1つ目の名前が2つ目の名前の先頭部分で、find が2つ目の href の中に当たった)。href の `/"` まで含めて探すよう直した。あわせて、分をまたぐと n2 が揺れるので REVIEW_PAGE_NOW で時刻を固定した
+- GREEN: run-tests.sh すべて PASS

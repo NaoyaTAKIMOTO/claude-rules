@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""確認ページを作り、tailnet の中で iPhone から見られるようにする。手順は rules/review-page.md。
+
+  review-page new <テーマ> [--repo NAME]   ページのフォルダとひな形を作り、パスを出す
+  review-page publish <フォルダ>           一覧を作り直し、iPhone で開く URL を出す
+  review-page prune --days N [--dry-run]   N 日より前のページを消す
+"""
+import argparse
+import datetime
+import html
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.parse
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+TEMPLATE = os.path.join(HERE, "review-page-template.html")
+DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-\d{4}-")
+
+
+def root_dir() -> str:
+    return os.path.abspath(os.environ.get("REVIEW_PAGES_ROOT") or os.path.expanduser("~/review-pages"))
+
+
+def die(msg: str, code: int = 1) -> None:
+    print("review-page: " + msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def repo_name() -> str:
+    """git の中なら本体のリポジトリ名(worktree でも同じ)、外なら misc。"""
+    try:
+        out = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return "misc"
+    if out.returncode != 0 or not out.stdout.strip():
+        return "misc"
+    common = out.stdout.strip().rstrip("/")
+    parent = os.path.dirname(common) if os.path.basename(common) == ".git" else common
+    return os.path.basename(parent.rstrip("/")) or "misc"
+
+
+def slug(text: str) -> str:
+    s = re.sub(r"[\s/\\]+", "-", text).strip("-").lstrip(".")
+    return s or "page"
+
+
+def now_stamp() -> str:
+    return os.environ.get("REVIEW_PAGE_NOW") or datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
+
+
+def cmd_new(args) -> None:
+    repo = slug(args.repo) if args.repo else repo_name()
+    stamp = now_stamp()
+    base = os.path.join(root_dir(), repo, "%s-%s" % (stamp, slug(args.theme)))
+    path, n = base, 1
+    while os.path.exists(path):
+        n += 1
+        path = "%s-%d" % (base, n)
+    os.makedirs(path)
+    with open(TEMPLATE, encoding="utf-8") as f:
+        page = f.read()
+    created = "%s %s:%s" % (stamp[:10], stamp[11:13], stamp[13:15])
+    for key, val in (("TITLE", args.theme), ("REPO", repo), ("CREATED", created)):
+        page = page.replace("{{%s}}" % key, html.escape(val))
+    with open(os.path.join(path, "index.html"), "w", encoding="utf-8") as f:
+        f.write(page)
+    print(path)
+
+
+def pages(root: str):
+    """(repo, フォルダ名, タイトル) を新しい順に返す。"""
+    found = []
+    if not os.path.isdir(root):
+        return found
+    for repo in os.listdir(root):
+        rdir = os.path.join(root, repo)
+        if repo.startswith(".") or not os.path.isdir(rdir):
+            continue
+        for name in os.listdir(rdir):
+            page = os.path.join(rdir, name, "index.html")
+            if name.startswith(".") or not os.path.isfile(page):
+                continue
+            with open(page, encoding="utf-8", errors="replace") as f:
+                m = re.search(r"<title>(.*?)</title>", f.read(), re.S)
+            title = html.unescape(m.group(1).strip()) if m else name
+            found.append((repo, name, title))
+    found.sort(key=lambda p: (p[1], p[0]), reverse=True)
+    return found
+
+
+INDEX_HEAD = """<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>確認ページ一覧</title>
+<style>
+:root { --bg:#fff; --fg:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --accent:#0b63ce; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111113; --fg:#f2f2f4; --muted:#a1a1a6; --line:#38383d; --accent:#5aa2ff; } }
+body { margin:0; padding:16px; background:var(--bg); color:var(--fg);
+  font:16px/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
+main { max-width:760px; margin:0 auto; }
+h1 { font-size:1.3rem; }
+ul { list-style:none; padding:0; }
+li { border-bottom:1px solid var(--line); }
+a { display:block; padding:12px 0; color:var(--fg); text-decoration:none; }
+.t { color:var(--accent); font-weight:600; }
+.m { color:var(--muted); font-size:0.85rem; }
+</style></head><body><main><h1>確認ページ一覧</h1><ul>
+"""
+
+
+def write_index(root: str) -> None:
+    items = []
+    for repo, name, title in pages(root):
+        href = "%s/%s/" % (urllib.parse.quote(repo), urllib.parse.quote(name))
+        when = name[:10] + " " + name[11:13] + ":" + name[13:15] if DATE_RE.match(name) else ""
+        items.append('<li><a href="%s"><div class="t">%s</div><div class="m">%s · %s</div></a></li>'
+                     % (href, html.escape(title), html.escape(repo), when))
+    os.makedirs(root, exist_ok=True)
+    tmp = os.path.join(root, ".index.html.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(INDEX_HEAD + "\n".join(items) + "\n</ul></main></body></html>\n")
+    os.replace(tmp, os.path.join(root, "index.html"))
+
+
+def cmd_publish(args) -> None:
+    root = root_dir()
+    page = os.path.realpath(args.dir)
+    rel = os.path.relpath(page, os.path.realpath(root))
+    parts = rel.split(os.sep)
+    if rel.startswith("..") or len(parts) != 2 or not os.path.isfile(os.path.join(page, "index.html")):
+        die("%s は %s/<リポジトリ>/<ページ>/ の形のページではない" % (args.dir, root))
+    base_file = os.path.join(root, ".base-url")
+    if not os.path.isfile(base_file):
+        die("公開の設定がない。先に review-page setup を実行する", 2)
+    with open(base_file, encoding="utf-8") as f:
+        base = f.read().strip().rstrip("/")
+    write_index(root)
+    print("%s/%s/%s/" % (base, urllib.parse.quote(parts[0]), urllib.parse.quote(parts[1])))
+
+
+def cmd_prune(args) -> None:
+    root = root_dir()
+    limit = datetime.date.today() - datetime.timedelta(days=args.days)
+    for repo, name, title in pages(root):
+        m = DATE_RE.match(name)
+        if not m or datetime.date.fromisoformat(m.group(1)) >= limit:
+            continue
+        print("%s/%s %s" % (repo, name, title))
+        if not args.dry_run:
+            shutil.rmtree(os.path.join(root, repo, name))
+    if not args.dry_run:
+        write_index(root)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="review-page", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("new")
+    p.add_argument("theme")
+    p.add_argument("--repo")
+    p.set_defaults(func=cmd_new)
+    p = sub.add_parser("publish")
+    p.add_argument("dir")
+    p.set_defaults(func=cmd_publish)
+    p = sub.add_parser("prune")
+    p.add_argument("--days", type=int, required=True)
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_prune)
+    args = ap.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
