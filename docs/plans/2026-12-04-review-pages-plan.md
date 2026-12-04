@@ -195,3 +195,6 @@ NG: rules/review-page.md がない
 NG(s6): v.m4a の Content-Type が audio/mp4 でない: audio/mp4a-latm
 ```
 - launchctl kickstart -k の後も 200、m4a は audio/mp4
+
+### Task 5(iPhone, 2026-12-04)
+- ユーザーが iPhone で6項目(ページ・図解・スクショ・動画の途中再生・音声・一覧)をすべて確認できた

@@ -286,3 +286,4 @@ NG: 必須語「最初の返答」がない
 - 最終レビュー(別のエージェント、Opus): Important 2(Host を確かめず DNS rebinding で読まれうる / setup が起動を確かめない・venv の python を拾う)を直した。シンボリックリンクの素材が配信されないことを決まりに書いた(Minor から上げた)
 - 見送った小さな指摘: tailscale serve が承認待ちで止まると setup も黙って止まる / `.` で始まるリポジトリ名 / 長いテーマ名で ENAMETOOLONG / 2つのセッションが同時に new すると FileExistsError / `%00` で応答なしに切れる / `bytes=100-50` に 416 を返す(RFC では 200)/ symlink と bytes=-N のテストがない
 - 導入: Mac で setup を実行。既存の serve(8443〜8446・8444)は残った。tailnet 経由で、ページ 200、動画の Range 206、.base-url 404、知らない Host は 403、再起動後も 200
+- iPhone での確認: ページ・図解・スクショ・動画の途中再生・音声・一覧のすべてを、ユーザーが確認できた
