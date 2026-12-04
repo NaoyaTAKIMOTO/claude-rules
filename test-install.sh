@@ -32,14 +32,15 @@ mkdir -p "$home"
 inst "$home" || { echo "NG(b): 失敗"; fail=1; }
 [ "$(cat "$home/.claude/CLAUDE.md" 2>/dev/null)" = "$line" ] || { echo "NG(b): import 行だけの内容になっていない"; fail=1; }
 
-# settings.json の claude-rules の hook を数える。「SessionStart UserPromptSubmit PreToolUse」の順に件数を出す
+# settings.json の claude-rules の hook を数える。「SessionStart UserPromptSubmit PreToolUse PostToolUse」の順に件数を出す
 count() {
   python3 - "$1" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 out = []
 for ev, name, matcher in (("SessionStart", "session_start", "startup|resume|clear|compact"),
-                          ("UserPromptSubmit", "prompt_submit", None), ("PreToolUse", "pretool_bash", "Bash")):
+                          ("UserPromptSubmit", "prompt_submit", None), ("PreToolUse", "pretool_bash", "Bash"),
+                          ("PostToolUse", "context_watch", "*")):
     n = 0
     for m in d.get("hooks", {}).get(ev, []):
         for h in m.get("hooks", []):
@@ -52,7 +53,11 @@ PY
 
 # (c) settings.json がない場合((b) の続き)。hook が1つずつ入る
 s="$home/.claude/settings.json"
-[ -f "$s" ] && [ "$(count "$s")" = "1 1 1" ] || { echo "NG(c): hook の登録が「1 1 1」でない: $(count "$s" 2>&1)"; fail=1; }
+[ -f "$s" ] && [ "$(count "$s")" = "1 1 1 1" ] || { echo "NG(c): hook の登録が「1 1 1 1」でない: $(count "$s" 2>&1)"; fail=1; }
+
+# (g) 窓の大きさ(autoCompactWindow)がなければ 400000 を入れる
+acw() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("autoCompactWindow"))' "$1"; }
+[ "$(acw "$s")" = 400000 ] || { echo "NG(g): autoCompactWindow が 400000 でない: $(acw "$s" 2>&1)"; fail=1; }
 
 # (f) hook のファイルがなくても、登録したコマンドは終了コード 0 で終わる(2 だと Bash とプロンプトが止まる)
 mkdir -p "$work/nohooks"
@@ -69,13 +74,14 @@ done
 home="$work/d"
 mkdir -p "$home/.claude"
 cat > "$home/.claude/settings.json" <<'JSON'
-{"theme": "dark", "hooks": {
+{"theme": "dark", "autoCompactWindow": 300000, "hooks": {
   "SessionStart": [{"hooks": [{"type": "command", "command": "bash ~/claude-rules/update.sh", "timeout": 15}]}],
   "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "orca-hook.sh"}]}]}}
 JSON
 inst "$home" && inst "$home" || { echo "NG(d): 失敗"; fail=1; }
 s="$home/.claude/settings.json"
-[ "$(count "$s")" = "1 1 1" ] || { echo "NG(d): hook の登録が「1 1 1」でない: $(count "$s" 2>&1)"; fail=1; }
+[ "$(count "$s")" = "1 1 1 1" ] || { echo "NG(d): hook の登録が「1 1 1 1」でない: $(count "$s" 2>&1)"; fail=1; }
+[ "$(acw "$s")" = 300000 ] || { echo "NG(d): 既存の autoCompactWindow が変わった: $(acw "$s" 2>&1)"; fail=1; }
 for kw in update.sh orca-hook.sh '"theme": "dark"'; do
   grep -qF "$kw" "$s" || { echo "NG(d): 既存の「$kw」が消えた"; fail=1; }
 done

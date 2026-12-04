@@ -30,10 +30,10 @@ code=$(run ok "file://$PWD/CLAUDE.md")
 { cat CLAUDE.md; echo; cat rules/guards.md; echo; cat rules/scheduled.md; } | cmp -s - "$work/ok/.claude/CLAUDE.md" \
   || { echo "NG(a): 本文 + guards.md + scheduled.md と一致しない"; fail=1; }
 
-# (d) claude-rules が ~/claude-rules に複製され、settings.json に hook が3つ登録される
+# (d) claude-rules が ~/claude-rules に複製され、settings.json に hook が4つ登録される
 [ -f "$work/ok/claude-rules/hooks/pretool_bash.py" ] || { echo "NG(d): 複製されていない"; fail=1; }
 n=$(hooks_in "$work/ok/.claude/settings.json")
-[ "$n" = 3 ] || { echo "NG(d): 登録された hook が $n 個"; fail=1; }
+[ "$n" = 4 ] || { echo "NG(d): 登録された hook が $n 個"; fail=1; }
 
 # (e) 複製に失敗しても、本文は書き出され、終了コードは 0
 code=$(run noclone "file://$PWD/CLAUDE.md" "$work/no-such-repo")

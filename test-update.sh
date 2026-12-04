@@ -22,7 +22,7 @@ out=$(HOME="$work/home" CLAUDE_RULES_DIR="$work/clone" bash update.sh); code=$?
 n=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))
 print(sum("claude-rules/hooks/" in h.get("command","") for ms in d.get("hooks",{}).values() for m in ms for h in m.get("hooks",[])))' \
   "$work/home/.claude/settings.json" 2>/dev/null || echo 0)
-[ "$n" = 3 ] || { echo "NG(c): 登録された hook が $n 個"; fail=1; }
+[ "$n" = 4 ] || { echo "NG(c): 登録された hook が $n 個"; fail=1; }
 
 # (b) 更新に失敗したときは、ユーザーに伝えるよう標準出力で知らせる
 mkdir -p "$work/not-a-repo"

@@ -80,12 +80,40 @@ def scheduled_text() -> str:
     return SCHEDULED_NOTE + "\n\n" + rules_file("scheduled.md").strip()
 
 
-def scheduled_marker(session_id: str) -> Optional[str]:
-    """定期実行のセッションの印を置くファイル。圧縮のあとに決まりを渡し直すために使う。"""
+def session_marker(kind: str, session_id: str) -> Optional[str]:
+    """セッションごとの印を置くファイル。圧縮のあとに決まりを渡し直すときなどに使う。"""
     sid = re.sub(r"[^A-Za-z0-9_-]", "", session_id or "")
     if not sid:
         return None
-    return os.path.join(tempfile.gettempdir(), "claude-rules-scheduled", sid)
+    return os.path.join(tempfile.gettempdir(), "claude-rules-" + kind, sid)
+
+
+def scheduled_marker(session_id: str) -> Optional[str]:
+    """定期実行のセッションの印。"""
+    return session_marker("scheduled", session_id)
+
+
+def handoff_marker(session_id: str) -> Optional[str]:
+    """引き継ぎの決まりを渡したセッションの印。"""
+    return session_marker("handoff", session_id)
+
+
+def touch(path: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w").close()
+
+
+def handoff_place(cwd: str) -> str:
+    """引き継ぎ資料の置き場所。自分のリポジトリなら docs/handoff/、それ以外は ~/.claude/handoffs/。"""
+    info = repo_info(cwd)
+    if info and info.own:
+        return "%s/docs/handoff/YYYY-MM-DD-<テーマ>.md(今のブランチにコミットする)" % info.root
+    return "~/.claude/handoffs/YYYY-MM-DD-<テーマ>.md(リポジトリには置かない)"
+
+
+def handoff_text(cwd: str, head: str) -> str:
+    return "%s\n引き継ぎ資料の置き場所: %s\n\n%s" % (head, handoff_place(cwd),
+                                                rules_file("handoff.md").strip())
 
 
 def read_event() -> dict:

@@ -33,21 +33,23 @@ if [[ "$f" == *.md ]]; then
            "実装が完了したとき" "デプロイするとき"
            hotfix/ リベース develop "linear history"
            "claude/*" 別のセッション 引き継ぎ
-           "最新の dev から作る" 完了条件 最初の返答 rules/ hooks) ;;
+           "最新の dev から作る" 完了条件 最初の返答 rules/ hooks 70%) ;;
     guards.md)
       kws=("[force-push]" "[direct-commit]" "[merge-method]" "[media]" force-with-lease マージコミット squash 動画) ;;
     heavy-jobs.md)
       kws=("mq submit" "--timeout 7000" 待ち直す "mq hold" e2e-speed) ;;
     scheduled.md)
       kws=("[定期実行]" 指示文そのもの 無視する 確認する場面 docs/log.md) ;;
+    handoff.md)
+      kws=(引き継ぎ資料 大目的 完了条件 次の一手 docs/handoff/ "~/.claude/handoffs/" 手を止める) ;;
     *) echo "NG: $f の必須語の一覧がない"; exit 1 ;;
   esac
   for kw in "${kws[@]}"; do
-    grep -qF -- "$kw" "$f" || { echo "NG: 必須語「$kw」がない"; fail=1; }
+    grep -qF -- "$kw" "$f" || { echo "NG: 必須語「${kw}」がない"; fail=1; }
   done
   # 最終チェックで見つかった食い違い(dev には直接コミットできない)の再発を防ぐ
   for ng in "dev 上でリファクタリング"; do
-    grep -qF -- "$ng" "$f" && { echo "NG: 禁止語「$ng」がある"; fail=1; }
+    grep -qF -- "$ng" "$f" && { echo "NG: 禁止語「${ng}」がある"; fail=1; }
   done
 fi
 

@@ -41,7 +41,7 @@
 <body>
 <main>
   <h1>claude-rules の状況</h1>
-  <p class="sub">最終更新: 2026-12-02</p>
+  <p class="sub">最終更新: 2026-12-04</p>
 
   <h2>全体像</h2>
   <div class="card diagram">
@@ -91,6 +91,7 @@
       <li class="done">最終レビュー(Critical 1・Important 9)を受けて修正。update.sh が hook の登録も確かめる</li>
       <li class="done">main への反映と Mac への登録。新しいセッションで、SessionStart の文面と、dev へのコミットを止めることを確認</li>
       <li class="done">setup-cloud.sh を、文面の付け足しと hook の登録の両方を行う形に更新</li>
+      <li class="done">2026-12-04 コンテキストの使用量が 70% を超えたら引き継ぎを促す hook(PostToolUse の context_watch.py)と rules/handoff.md。自動圧縮の窓を 400000 に揃える</li>
       <li>クラウド環境のセットアップスクリプトを新しい setup-cloud.sh に差し替える(ユーザーが設定画面で行う)</li>
     </ul>
   </div>
@@ -102,6 +103,7 @@
       <li>クラウドのセッションで <code>claude/*</code> のブランチ名を求められると、<code>feat/&lt;テーマ&gt;</code> と食い違う</li>
       <li>小さな指摘を見送り中(一覧は <code>docs/log.md</code>)。主なもの: 取得結果が HTML のエラーページでも置き換わる、定期実行で確認が必要な場面の扱い、フォークの見分け方</li>
       <li>superpowers の設計書の置き場所を指定していない</li>
+      <li>引き継ぎの hook は使用量を transcript から推定する(直前の応答の時点の値)。窓が 40 万より小さいモデルでは、知らせる前に圧縮されうる。プロジェクトの settings は cwd 直下だけを見る</li>
       <li>クラウドは <code>~/.claude/settings.json</code> を読まないと公式に書かれている。セットアップスクリプトで書いた hook が効くかは未確認。効かなければ、クラウドでは rules/ の文面を本文の後ろに付け足す(止める仕組みはない)</li>
     </ul>
   </div>

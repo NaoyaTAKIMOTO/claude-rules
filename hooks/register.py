@@ -1,5 +1,5 @@
 """使い方: python3 register.py <settings.json のパス>
-claude-rules の hook を settings.json に登録する。何度実行してもよく、既存の設定は残す。
+claude-rules の hook と自動圧縮の窓を settings.json に登録する。何度実行してもよく、既存の設定は残す。
 settings.json が壊れた JSON なら書き換えず、終了コード 1 で終える。"""
 import json
 import os
@@ -11,6 +11,7 @@ HOOKS = (
     ("SessionStart", "session_start", "startup|resume|clear|compact"),
     ("UserPromptSubmit", "prompt_submit", None),
     ("PreToolUse", "pretool_bash", "Bash"),
+    ("PostToolUse", "context_watch", "*"),
 )
 
 
@@ -24,7 +25,12 @@ def entry(name: str, matcher) -> dict:
     return e
 
 
+# 自動圧縮の窓。context_watch.py も同じ値を読むので、使用量の割合が Claude Code と揃う。既存の値は変えない
+AUTO_COMPACT_WINDOW = 400000
+
+
 def register(settings: dict) -> dict:
+    settings.setdefault("autoCompactWindow", AUTO_COMPACT_WINDOW)
     hooks = settings.setdefault("hooks", {})
     for event, name, matcher in HOOKS:
         entries = hooks.setdefault(event, [])

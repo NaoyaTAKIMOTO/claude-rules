@@ -145,5 +145,65 @@ has u5 指示文そのもの "$(sid S1 ss compact)"
 none u6 "$(sid S2 ss compact)"
 none u7 "$(sid S1 ss startup)"
 
+# --- PostToolUse(コンテキストの使用量を見て引き継ぎを促す) ---
+unset CLAUDE_CODE_AUTO_COMPACT_WINDOW
+mktr() { # $1=ファイル $2=本筋の使用量 $3=サイドチェーンの使用量(0なら書かない) $4=モデル名
+  "$pyabs" - "$@" <<'PY'
+import json, sys
+path, main, side, model = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+def a(n, sidechain):
+    return {"type": "assistant", "isSidechain": sidechain, "message": {"model": model, "usage": {
+        "input_tokens": 2, "cache_creation_input_tokens": 1000,
+        "cache_read_input_tokens": n - 1002, "output_tokens": 50}}}
+with open(path, "w") as f:
+    for e in ({"type": "user", "message": {"content": "x"}}, a(main, False)):
+        f.write(json.dumps(e) + "\n")
+    if side:
+        f.write(json.dumps(a(side, True)) + "\n")
+PY
+}
+cw() { # $1=session_id $2=transcript $3=cwd $4=agent_id(省略可)
+  "$pyabs" -c 'import json,sys
+e={"hook_event_name":"PostToolUse","session_id":sys.argv[1],"transcript_path":sys.argv[2],"cwd":sys.argv[3],"tool_name":"Bash"}
+if sys.argv[4]: e["agent_id"]=sys.argv[4]
+print(json.dumps(e))' "$1" "$2" "$3" "${4:-}" | HOME="${CW_HOME:-$work/home-nomq}" "$pyabs" hooks/context_watch.py
+}
+tr="$work/tr"; mkdir -p "$tr"
+mktr "$tr/high.jsonl" 150000 0 claude-opus-5-5
+mktr "$tr/low.jsonl" 100000 0 claude-opus-5-5
+mktr "$tr/side.jsonl" 100000 190000 claude-opus-5-5
+mktr "$tr/1m.jsonl" 150000 0 'claude-opus-5-5[1m]'
+out=$(cw C1 "$tr/high.jsonl" "$own"); has c1a 引き継ぎ資料 "$out"; has c1b "/own/docs/handoff/YYYY" "$out"
+has c1c '"hookEventName": "PostToolUse"' "$out"; has c1d 75% "$out"
+none c2 "$(cw C2 "$tr/low.jsonl" "$own")"
+none c3 "$(cw C1 "$tr/high.jsonl" "$own")"
+none c4 "$(cw C4 "$tr/high.jsonl" "$own" agent-1)"
+none c5 "$(cw C5 "$tr/side.jsonl" "$own")"
+none c6 "$(cw C6 "$tr/1m.jsonl" "$own")"
+none c7 "$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=400k cw C7 "$tr/high.jsonl" "$own")"
+has c8 引き継ぎ資料 "$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=130000 cw C8 "$tr/low.jsonl" "$own")"
+# 渡す文面には両方の置き場所が書いてあるので、「置き場所:」の行で確かめる
+out=$(cw C9 "$tr/high.jsonl" "$work/other"); has c9 "置き場所: ~/.claude/handoffs/" "$out"
+out=$(cw C10 "$tr/none.jsonl" "$own"); code=$?
+none c10 "$out"; [ "$code" = 0 ] || { echo "NG(c10): 終了コード $code"; fail=1; }
+# 印のあるセッションが圧縮から戻ったら渡し直す
+has c11 引き継ぎ資料 "$(sid C1 ss compact)"
+none c12 "$(sid C2 ss compact)"
+# 窓の大きさは settings の autoCompactWindow から読む(modelSettings が優先。後の settings ほど優先。環境変数が最優先)
+mkst() { mkdir -p "$(dirname "$1")" && printf '%s' "$2" > "$1"; }
+mkst "$work/hw/.claude/settings.json" '{"autoCompactWindow": 400000}'
+mkst "$work/hm/.claude/settings.json" '{"autoCompactWindow": 200000, "modelSettings": {"claude-opus-5-5": {"autoCompactWindow": 1000000}}}'
+mkst "$work/ha/.claude/settings.json" '{"autoCompactWindow": 400000, "modelSettings": {"claude-opus-5-5": {"autoCompactWindow": "auto"}}}'
+mkst "$work/hs/.claude/settings.json" '{"autoCompactWindow": 130000}'
+mkst "$work/proj/.claude/settings.local.json" '{"autoCompactWindow": 180000}'
+mktr "$tr/300k.jsonl" 300000 0 claude-opus-5-5
+none c13 "$(CW_HOME="$work/hw" cw C13 "$tr/high.jsonl" "$own")"
+has c14 75% "$(CW_HOME="$work/hw" cw C14 "$tr/300k.jsonl" "$own")"
+none c15 "$(CW_HOME="$work/hm" cw C15 "$tr/high.jsonl" "$own")"
+none c16 "$(CW_HOME="$work/ha" cw C16 "$tr/high.jsonl" "$own")"
+none c17a "$(CW_HOME="$work/hw" cw C17 "$tr/low.jsonl" "$work/proj")"
+has c17b 引き継ぎ資料 "$(CW_HOME="$work/hw" cw C17 "$tr/high.jsonl" "$work/proj")"
+none c18 "$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=1m CW_HOME="$work/hs" cw C18 "$tr/high.jsonl" "$own")"
+
 [ "$fail" -eq 0 ] && echo OK
 exit "$fail"
