@@ -49,6 +49,7 @@
 - 使用量は直前の応答の時点の値で、ツールの結果のぶんだけ遅れる(しきい値に余裕を持たせて吸収する)
 - 窓が 40 万より小さいモデルでは、Claude Code が窓を縮めると、知らせる前に圧縮されうる
 - プロジェクトの settings は cwd 直下の `.claude/` だけを見る(サブディレクトリで動いているときは読まない)
+- 起動時に付けた環境変数 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` は hook に届かないことがある(実際のセッションで確認)。窓は settings で揃える
 
 ## タスク(テストファースト)
 - [x] 1. test-hooks.sh に試験を足し、失敗を確かめて出力を下の進捗欄に貼る
@@ -61,7 +62,7 @@
 - [x] 3. context_watch.py・session_start.py・register.py を実装し、`bash run-tests.sh` がすべて PASS
 - [x] 4. Mac で `/usr/bin/python3` でも試験を通す(`HOOK_PYTHON=/usr/bin/python3 bash test-hooks.sh`)
 - [x] 5. README・docs/log.md・docs/status.html を更新し、main に入れて push
-- [ ] 6. 実際のセッションで登録されたことを確かめる(update.sh が次のセッションで登録する)
+- [x] 6. 実際のセッションで登録されたことを確かめる(update.sh が次のセッションで登録する)
 
 ## 進捗
 ### 2026-12-04 タスク1: 試験を先に書いて実行(実装前なので失敗する。python の「ファイルがない」行は省いた)
@@ -106,3 +107,9 @@ NG(c15): 出力がある: (渡した文面。省略)
 NG(c16): 出力がある: (渡した文面。省略)
 ```
 - 実装後は `bash run-tests.sh` がすべて PASS、`HOOK_PYTHON=/usr/bin/python3 bash test-hooks.sh` も OK
+
+### 2026-12-04 タスク6: 実際のセッションで確かめた
+- ~/.claude/settings.json に登録した(autoCompactWindow: 400000 と PostToolUse の hook。ほかの設定は変わっていないことを diff で確認)
+- 登録の直後、Orca の別のセッションで「使用量が約87%(349,588 / 400,000 トークン)」として文面が届いた(PostToolUse:Bash の additionalContext)
+- 使い捨ての `claude -p`(窓を環境変数で 10 万に)では発火しなかった。同じ transcript を手で hook に渡すと 71% で発火する
+  - → 起動時の環境変数 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` が hook のプロセスに届いていないとみられる。settings の値は届くので、通常の運用には影響しない
