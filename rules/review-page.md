@@ -3,6 +3,9 @@
 - 作り方: dir=$(~/claude-rules/bin/review-page new "<テーマ>") でフォルダとひな形を作る
 - 図解はインライン SVG で描く。使わない節は消す
 - 素材はページのフォルダにコピーで置き、相対パスで参照する。シンボリックリンクは配信されない。リポジトリにコミットしない
+- 確かめてほしい点は、ひな形の回答欄(ol.ask の li)に1項目ずつ文字だけで書く。ユーザーは OK / NG / わからない とメモで答える
 - 仕上げ: ~/claude-rules/bin/review-page publish "$dir" で一覧を作り直し、出た URL を返答に書く(ファイルのパスも添える)
+- publish の後、review-page wait "$dir" をバックグラウンドで待つ。終わったら出た回答を読み、NG とメモに応える
+  - 124 で戻ったら時間切れなので待ち直す。読み直すときは review-page answers "$dir"
 - 公開は tailnet の中だけ。tailscale funnel や、URL を知れば誰でも見られる公開リンクは使わない
-- URL が開けないと言われたら、review-page setup の実行をユーザーに提案する。古いページは review-page prune で消せる
+- URL が開けない、回答を送れない(HTTP 501 など)と言われたら、review-page setup の実行を提案する。古いページは prune で消せる

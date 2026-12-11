@@ -32,6 +32,9 @@ d3=$(cd "$work/wt-x" && "$RP" new テスト 2>&1)
 case "$d3" in "$root/myrepo/"*) ;; *) ng n3 "worktree で本体の名前にならない: $d3" ;; esac
 d4=$(cd "$work" && "$RP" new "a/b" --repo demo 2>&1)
 case "$d4" in *-a-b) ;; *) ng n4 "/ が - にならない: $d4" ;; esac
+# ひな形に回答欄があり、./answers に送り、開き直したら answers.json から前の回答を出す
+tpl=$(cat "$d1/index.html" 2>/dev/null)
+has n5 'id="answer"' "$tpl"; has n5b "'answers'" "$tpl"; has n5c "answers.json" "$tpl"
 
 # --- publish ---
 (cd "$work" && "$RP" publish "$d1" > /dev/null 2>&1); rc=$?
@@ -109,6 +112,52 @@ if [ -n "$lan" ] && [ "${lan#127.}" = "$lan" ]; then
 else
   echo "注意(s5): LAN の IP が取れず、確かめていない"
 fi
+
+# --- 回答(POST /<リポジトリ>/<ページ>/answers) ---
+J='{"items":[{"q":"ボタンが押せる","result":"ok","note":""},{"q":"色が合う","result":"ng","note":"少し暗い"}],"comment":"全体に良い"}'
+post() { curl -s --path-as-is -o "$work/body" -w '%{http_code}' -X POST "$@"; }
+o="Origin: http://127.0.0.1:$port"; cj="Content-Type: application/json"
+(cd "$work" && "$RP" answers "$d1" > "$work/ans.out" 2>&1); rc=$?
+[ "$rc" -eq 3 ] || ng a0 "回答がないのに終了コード 3 でない: $rc"
+c=$(post -H "$o" -H "$cj" --data "$J" "$u/$rel/answers")
+[ "$c" = 200 ] || ng a1 "回答の保存が 200 でない: $c $(cat "$work/body")"
+python3 - "$d1/answers.json" <<'PY' || ng a1b "answers.json の中身が違う"
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+sys.exit(0 if d["items"][1]["note"] == "少し暗い" and d.get("received") else 1)
+PY
+[ "$(code "$u/$rel/answers.json")" = 200 ] || ng a2 "answers.json が読めない(開き直したときに前の回答を出せない)"
+cp "$d1/answers.json" "$work/saved.json" 2>/dev/null
+[ "$(post -H "Origin: https://evil.example" -H "$cj" --data '{"x":1}' "$u/$rel/answers")" = 403 ] || ng a3 "知らない Origin を 403 にしない"
+[ "$(post -H "$cj" --data '{"x":1}' "$u/$rel/answers")" = 403 ] || ng a4 "Origin なしを 403 にしない"
+[ "$(post -H "$o" -H "Content-Type: text/plain" --data '{"x":1}' "$u/$rel/answers")" = 415 ] || ng a5 "JSON 以外を 415 にしない"
+python3 -c 'print("{\"a\":\"" + "x"*70000 + "\"}")' > "$work/big.json"
+[ "$(post -H "$o" -H "$cj" --data-binary @"$work/big.json" "$u/$rel/answers")" = 413 ] || ng a6 "64KB を超えても 413 にしない"
+[ "$(post -H "$o" -H "$cj" --data 'not json' "$u/$rel/answers")" = 400 ] || ng a7 "壊れた JSON を 400 にしない"
+[ "$(post -H "$o" -H "$cj" --data '[1]' "$u/$rel/answers")" = 400 ] || ng a7b "配列を 400 にしない"
+cmp -s "$d1/answers.json" "$work/saved.json" || ng a7c "断った要求で answers.json が変わった"
+for p in "/demo/nope/answers" "/answers" "/demo/answers" "/demo/../demo/$(basename "$d1")/answers" "/.x/y/answers" "/$rel/index.html"; do
+  c=$(post -H "$o" -H "$cj" --data '{"x":1}' "$u$p"); [ "$c" = 404 ] || ng a8 "ページの回答口でない $p が 404 でない: $c"
+done
+grep -q 'id="answer"' "$d1/index.html" || ng a8b "index.html が上書きされた"
+[ "$(post -H "Host: evil.example" -H "$o" -H "$cj" --data '{"x":1}' "$u/$rel/answers")" = 403 ] || ng a9 "知らない Host の POST を 403 にしない"
+has a10 "回答済み" "$(cat "$root/index.html")"
+out=$(cd "$work" && "$RP" answers "$d1" 2>&1); rc=$?
+[ "$rc" -eq 0 ] || ng a11 "answers が失敗: $out"
+has a11b "[OK] ボタンが押せる" "$out"; has a11c "[NG] 色が合う" "$out"; has a11d "少し暗い" "$out"; has a11e "全体に良い" "$out"
+# wait: 回答が届くまで待ち、届いたら出して終わる。時間切れは 124
+rel2=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "demo/$(basename "$d2")")
+"$RP" wait "$d2" --timeout 20 > "$work/wait.out" 2>&1 &
+wpid=$!
+sleep 1
+kill -0 "$wpid" 2>/dev/null || ng w1 "回答がないのに wait が先に終わった"
+post -H "$o" -H "$cj" --data "$J" "$u/$rel2/answers" > /dev/null
+wait "$wpid"; rc=$?
+[ "$rc" -eq 0 ] || ng w2 "回答が届いても wait が 0 で終わらない: $rc"
+has w2b "[NG] 色が合う" "$(cat "$work/wait.out")"
+"$RP" wait "$d4" --timeout 1 > /dev/null 2>&1; rc=$?
+[ "$rc" -eq 124 ] || ng w3 "時間切れが 124 でない: $rc"
+
 kill "$spid" 2>/dev/null; wait "$spid" 2>/dev/null
 
 # --- setup(偽の launchctl と tailscale。偽の bootstrap は plist の ProgramArguments を本当に起動する) ---

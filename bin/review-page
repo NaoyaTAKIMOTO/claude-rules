@@ -3,6 +3,8 @@
 
   review-page new <テーマ> [--repo NAME]   ページのフォルダとひな形を作り、パスを出す
   review-page publish <フォルダ>           一覧を作り直し、iPhone で開く URL を出す
+  review-page answers <フォルダ>           ページの回答欄に届いた回答を出す(まだなければ 3)
+  review-page wait <フォルダ> [--timeout S] 回答が届くまで待って出す(時間切れは 124)
   review-page prune --days N [--dry-run]   N 日より前のページを消す
   review-page serve --port P [--root DIR]  127.0.0.1 だけで配信する(launchd が動かす)
   review-page setup                        launchd と tailscale serve(8447)を整える
@@ -10,6 +12,7 @@
 import argparse
 import datetime
 import html
+import json
 import os
 import re
 import shutil
@@ -21,6 +24,9 @@ import urllib.parse
 HERE = os.path.dirname(os.path.realpath(__file__))
 TEMPLATE = os.path.join(HERE, "review-page-template.html")
 DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-\d{4}-")
+ANSWERS = "answers.json"
+MAX_ANSWER = 64 * 1024
+RESULTS = {"ok": "OK", "ng": "NG", "unsure": "わからない"}
 
 
 def root_dir() -> str:
@@ -112,6 +118,7 @@ li { border-bottom:1px solid var(--line); }
 a { display:block; padding:12px 0; color:var(--fg); text-decoration:none; }
 .t { color:var(--accent); font-weight:600; }
 .m { color:var(--muted); font-size:0.85rem; }
+.a { color:var(--accent); }
 </style></head><body><main><h1>確認ページ一覧</h1><ul>
 """
 
@@ -121,8 +128,9 @@ def write_index(root: str) -> None:
     for repo, name, title in pages(root):
         href = "%s/%s/" % (urllib.parse.quote(repo), urllib.parse.quote(name))
         when = name[:10] + " " + name[11:13] + ":" + name[13:15] if DATE_RE.match(name) else ""
-        items.append('<li><a href="%s"><div class="t">%s</div><div class="m">%s · %s</div></a></li>'
-                     % (href, html.escape(title), html.escape(repo), when))
+        done = ' · <span class="a">回答済み</span>' if os.path.isfile(os.path.join(root, repo, name, ANSWERS)) else ""
+        items.append('<li><a href="%s"><div class="t">%s</div><div class="m">%s · %s%s</div></a></li>'
+                     % (href, html.escape(title), html.escape(repo), when, done))
     os.makedirs(root, exist_ok=True)
     tmp = os.path.join(root, ".index.html.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
@@ -144,6 +152,46 @@ def cmd_publish(args) -> None:
         base = f.read().strip().rstrip("/")
     write_index(root)
     print("%s/%s/%s/" % (base, urllib.parse.quote(parts[0]), urllib.parse.quote(parts[1])))
+
+
+def load_answers(page: str):
+    try:
+        with open(os.path.join(page, ANSWERS), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def format_answers(d: dict) -> str:
+    lines = ["回答(%s)" % d.get("received", "")]
+    for i, a in enumerate(d.get("items") or [], 1):
+        a = a if isinstance(a, dict) else {}
+        lines.append("%d. [%s] %s" % (i, RESULTS.get(a.get("result"), "未回答"), a.get("q", "")))
+        if str(a.get("note") or "").strip():
+            lines.append("   " + str(a["note"]).strip().replace("\n", "\n   "))
+    if str(d.get("comment") or "").strip():
+        lines.append("全体: " + str(d["comment"]).strip())
+    return "\n".join(lines)
+
+
+def cmd_answers(args) -> None:
+    d = load_answers(args.dir)
+    if d is None:
+        die("まだ回答がない: " + args.dir, 3)
+    print(format_answers(d))
+
+
+def cmd_wait(args) -> None:
+    """回答が届くまで待つ。セッションはこれをバックグラウンドで待ち、終わったら起きて読む。"""
+    deadline = time.time() + args.timeout
+    while True:
+        d = load_answers(args.dir)
+        if d is not None:
+            print(format_answers(d))
+            return
+        if time.time() >= deadline:
+            die("時間切れ。同じフォルダで待ち直せる: " + args.dir, 124)
+        time.sleep(1)
 
 
 def cmd_prune(args) -> None:
@@ -194,16 +242,73 @@ def make_handler(root: str):
                 return None
             return path
 
-        def host_ok(self) -> bool:
-            """DNS rebinding を防ぐ。127.0.0.1・localhost・.base-url のホストだけを通す。"""
-            host = urllib.parse.urlsplit("//" + (self.headers.get("Host") or "")).hostname or ""
+        def allowed_hosts(self) -> set:
             allowed = {"127.0.0.1", "localhost"}
             try:
                 with open(os.path.join(root, ".base-url"), encoding="utf-8") as f:
                     allowed.add((urllib.parse.urlsplit(f.read().strip()).hostname or "").lower())
             except OSError:
                 pass
-            return host.lower() in allowed
+            return allowed
+
+        def host_ok(self) -> bool:
+            """DNS rebinding を防ぐ。127.0.0.1・localhost・.base-url のホストだけを通す。"""
+            host = urllib.parse.urlsplit("//" + (self.headers.get("Host") or "")).hostname or ""
+            return host.lower() in self.allowed_hosts()
+
+        def answer_page(self):
+            """/<リポジトリ>/<ページ>/answers ならページのフォルダを、ほかは None を返す。"""
+            raw = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+            parts = raw.split("/")
+            if len(parts) != 4 or parts[0] or parts[3] != "answers":
+                return None
+            if any(not p or p.startswith(".") or "\\" in p or "\0" in p for p in parts[1:3]):
+                return None
+            real_root = os.path.realpath(root)
+            page = os.path.realpath(os.path.join(real_root, parts[1], parts[2]))
+            if os.path.dirname(os.path.dirname(page)) != real_root:
+                return None
+            return page if os.path.isfile(os.path.join(page, "index.html")) else None
+
+        def do_POST(self):
+            """回答欄の送信を answers.json に保存する。別のサイトからの送信は Origin で断る(CSRF)。"""
+            if not self.host_ok():
+                return self.send_error(403)
+            page = self.answer_page()
+            if page is None:
+                return self.send_error(404)
+            origin = urllib.parse.urlsplit(self.headers.get("Origin") or "").hostname or ""
+            if origin.lower() not in self.allowed_hosts():
+                return self.send_error(403)
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                return self.send_error(415)
+            try:
+                n = int(self.headers.get("Content-Length") or "")
+            except ValueError:
+                return self.send_error(411)
+            if n < 0 or n > MAX_ANSWER:
+                return self.send_error(413)
+            try:
+                data = json.loads(self.rfile.read(n).decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                return self.send_error(400)
+            if not isinstance(data, dict):
+                return self.send_error(400)
+            data["received"] = datetime.datetime.now().isoformat(timespec="seconds")
+            tmp = os.path.join(page, ".answers.json.tmp")
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, os.path.join(page, ANSWERS))
+            write_index(root)
+            body = json.dumps({"ok": True, "received": data["received"]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return None
 
         def send_head(self):
             if not self.host_ok():
@@ -360,6 +465,13 @@ def main() -> None:
     p = sub.add_parser("publish")
     p.add_argument("dir")
     p.set_defaults(func=cmd_publish)
+    p = sub.add_parser("answers")
+    p.add_argument("dir")
+    p.set_defaults(func=cmd_answers)
+    p = sub.add_parser("wait")
+    p.add_argument("dir")
+    p.add_argument("--timeout", type=float, default=7000)
+    p.set_defaults(func=cmd_wait)
     p = sub.add_parser("prune")
     p.add_argument("--days", type=int, required=True)
     p.add_argument("--dry-run", action="store_true")
