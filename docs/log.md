@@ -336,3 +336,23 @@ NG(c14a): 出力がある: {"hookSpecificOutput": {"hookEventName": "PostToolUse
   - data-choices="A案|B案"(選択肢の差し替え。区切りは読点と紛れないよう |)、data-multi(複数選択)、data-type="text"(記述だけ)。メモ欄はどれにも残す
   - 送る JSON に type を足した。answers は複数選択を「、」でつなぎ、記述は [記述] と出す
 - iPhone での確認: ユーザーが確認ページから回答を送り、セッションの wait が自動で受け取った。1つ選ぶ質問・差し替えた選択肢・複数選択とも iPhone で選べた。未回答のまま送れるのは仕様(わざと飛ばせる)
+
+## 2026-12-11 目的を分けて起動したセッションに名前が付かなかった
+- 症状: 3D_Chatting の「デモ動画」セッションが、引き継ぎ書の1行目(# 引き継ぎ: デモ動画を撮る…)のまま名前になった。80% の引き継ぎ(tnl-bdto#5・#6、mka-b2b1#2・#3、3dp-rfct#0・#1)では名前が付いていた
+- 原因: 「画角」のセッションが目的を分けて `orca worktree create --agent claude --prompt "$(cat …)"` で起動した。命名の決まりは 80% の合図で渡す rules/handoff.md にしかなく、この場面では文脈に入っていなかった
+- 対応: 命名の決まりを rules/session-name.md に分けた。context_watch.py(PostToolUse)が `orca agent launch` / `orca worktree create --agent` の直後に毎回渡す。引き継ぎの文面にも付ける。CLAUDE.md にも1行足した
+  - 初めは文字列の中の「orca agent launch」にも反応し、このセッションの試験のコマンドで誤って渡した。行頭かコマンドの区切りの直後だけに絞った
+  - 起動前に止める(PreToolUse で deny)案は見送った。最初の指示が "$(cat file)" のことが多く、hook からは中身が見えないため
+- 試験: test-hooks.sh に l1〜l10、check.sh に session-name.md の必須語を足し、実装前に NG を確かめた
+```
+FAIL: check.sh rules/handoff.md
+NG: 必須語「session-name.md」がない
+FAIL: check.sh rules/session-name.md
+NG: rules/session-name.md がない
+FAIL: test-hooks.sh
+NG(l1a): 「シリーズ名」がない: 
+NG(l1b): 「orca chat rename」がない: 
+NG(l1c): 「"hookEventName": "PostToolUse"」がない: 
+NG(l2): 「シリーズ名」がない: 
+NG(l3): 「シリーズ名」がない: 
+```

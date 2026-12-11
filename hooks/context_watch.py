@@ -1,4 +1,5 @@
 """PostToolUse の hook。コンテキストの使用量が HANDOFF_THRESHOLD(80%)を超えたら、引き継ぎの決まりを1セッションに1回だけ渡す。
+新しいセッションを起動するコマンド(orca agent launch / orca worktree create --agent)の直後には、名前の決まりを毎回渡す。
 hook の入力には使用量がないので、transcript の末尾にある直近の応答の usage から推定する。"""
 import json
 import os
@@ -8,7 +9,7 @@ from typing import Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (HANDOFF_THRESHOLD, emit_context, handoff_marker, handoff_text,  # noqa: E402
-                    read_event, run, touch)
+                    read_event, run, session_name_text, touch)
 
 DEFAULT_WINDOW = 200000
 LONG_WINDOW = 1000000  # モデル名に [1m] があるとき
@@ -78,8 +79,26 @@ def window(cwd: str, model: str) -> int:
     return settings_window(cwd, model) or (LONG_WINDOW if "[1m]" in model.lower() else DEFAULT_WINDOW)
 
 
+# 新しいセッションを起動するコマンド。目的を分けたときは 80% の合図が来ないので、起動の直後に名前の決まりを渡す
+# 行頭かコマンドの区切り(; & | ( ` 改行)の直後にあるときだけ。文字列や検索の中に現れただけでは反応しない
+LAUNCH = re.compile(r"(?:^|[;&|(`\n])\s*(?:\S*/)?orca\s+(?:agent\s+launch|worktree\s+create\b.*\s--agent\b)",
+                    re.S)
+LAUNCH_HEAD = ("新しいセッションを起動した。下の決まりで、そのセッションの名前をシリーズ名にする"
+               "(まだなら今すぐ orca chat rename で付け直す)。")
+
+
+def launched(ev: dict) -> bool:
+    if ev.get("tool_name") != "Bash":
+        return False
+    cmd = (ev.get("tool_input") or {}).get("command") or ""
+    return bool(LAUNCH.search(cmd)) and "--help" not in cmd
+
+
 def main() -> None:
     ev = read_event()
+    if launched(ev):
+        emit_context("PostToolUse", "%s\n\n%s" % (LAUNCH_HEAD, session_name_text()))
+        return
     if ev.get("agent_id"):
         return  # サブエージェントは自分で引き継がない
     marker = handoff_marker(ev.get("session_id") or "")

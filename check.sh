@@ -44,8 +44,10 @@ if [[ "$f" == *.md ]]; then
       kws=("review-page new" "review-page publish" tailnet funnel コミットしない シンボリックリンク
             "review-page wait" 回答欄 バックグラウンド data-choices data-multi data-type) ;;
     handoff.md)
-      kws=(引き継ぎ資料 大目的 完了条件 次の一手 docs/handoff/ "~/.claude/handoffs/" 手を止める
-            シリーズ名 "<リポジトリの略称>-<テーマの略称>#<回数>" 3dc-rctn#3 "英小文字と数字" "orca chat rename" "#0" 自分のセッション名 80%) ;;
+      kws=(引き継ぎ資料 大目的 完了条件 次の一手 docs/handoff/ "~/.claude/handoffs/" 手を止める シリーズ名 session-name.md 80%) ;;
+    session-name.md)
+      kws=(シリーズ名 目的を分けた "orca agent list --json" "<リポジトリの略称>-<テーマの略称>#<回数>"
+           3dc-rctn#3 "英小文字と数字" "orca chat rename" "#0" 自分のセッション名) ;;
     *) echo "NG: $f の必須語の一覧がない"; exit 1 ;;
   esac
   for kw in "${kws[@]}"; do

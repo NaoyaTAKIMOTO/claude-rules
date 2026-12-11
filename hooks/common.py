@@ -115,8 +115,13 @@ def handoff_place(cwd: str) -> str:
 
 
 def handoff_text(cwd: str, head: str) -> str:
-    return "%s\n引き継ぎ資料の置き場所: %s\n\n%s" % (head, handoff_place(cwd),
-                                                rules_file("handoff.md").strip())
+    return "%s\n引き継ぎ資料の置き場所: %s\n\n%s\n\n%s" % (
+        head, handoff_place(cwd), rules_file("handoff.md").strip(), session_name_text())
+
+
+def session_name_text() -> str:
+    """新しいセッションの名前の決まり。引き継ぎのときも、目的を分けて起動したときも渡す。"""
+    return rules_file("session-name.md").strip()
 
 
 def read_event() -> dict:
