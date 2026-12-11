@@ -332,3 +332,6 @@ NG(c11b): 「80%」がない: {"hookSpecificOutput": {"hookEventName": "SessionS
 NG(c14a): 出力がある: {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "コンテキストの使用量が約75%(300,000 / 400,000 トークン)に達した。…
 ```
 - 実装後: `bash run-tests.sh` がすべて PASS。`HOOK_PYTHON=/usr/bin/python3 bash test-hooks.sh` も OK
+- 同日の変更: ユーザーの指摘(OK / NG / わからない の固定では答えきれない)を受け、li の属性で答え方を変えられるようにした
+  - data-choices="A案|B案"(選択肢の差し替え。区切りは読点と紛れないよう |)、data-multi(複数選択)、data-type="text"(記述だけ)。メモ欄はどれにも残す
+  - 送る JSON に type を足した。answers は複数選択を「、」でつなぎ、記述は [記述] と出す

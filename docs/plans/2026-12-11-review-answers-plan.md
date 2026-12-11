@@ -81,3 +81,16 @@ NG: 必須語「バックグラウンド」がない
 - run-tests.sh がすべて PASS(check.sh の6本、test-setup-cloud / install / update / hooks / review-page)
 - check.sh で review-page.md の11行目が 192 バイトになり NG → 文面を縮めて通した
 - ブラウザの動き(JS)は試験で動かせないので、一時サーバー(127.0.0.1)と Chrome で確かめた: 回答欄が項目ごとに出る、OK/NG とメモと全体コメントを送ると「送信しました」と出る、`review-page answers` で読める、開き直すと前の回答が入る
+
+### 2026-12-11 答え方を質問ごとに変えられるようにした(ユーザーの指摘)
+- 指摘: OK / NG / わからない の固定では、選択や数値を問う質問に答えきれない
+- 変更: li の属性で答え方を変える。data-choices="A|B"(選択肢の差し替え)、data-multi(複数選択)、data-type="text"(記述だけ)。メモ欄はどれにも残す
+- 試験を先に足して失敗を確かめた:
+```
+NG(n6): 「dataset.choices」がない
+NG(n6b): 「dataset.multi」がない
+NG(n6c): 「dataset.type」がない
+NG(a12〜a12e): 複数選択の回答を読むと Traceback(list を辞書の鍵にして落ちる)
+NG: 必須語「data-choices」「data-multi」「data-type」がない
+```
+- 実装後に run-tests.sh がすべて PASS。Chrome と一時サーバーで4種類を選んで送り、開き直すと戻ること、answers で読めることを確かめた

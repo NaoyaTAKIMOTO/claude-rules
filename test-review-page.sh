@@ -35,6 +35,8 @@ case "$d4" in *-a-b) ;; *) ng n4 "/ が - にならない: $d4" ;; esac
 # ひな形に回答欄があり、./answers に送り、開き直したら answers.json から前の回答を出す
 tpl=$(cat "$d1/index.html" 2>/dev/null)
 has n5 'id="answer"' "$tpl"; has n5b "'answers'" "$tpl"; has n5c "answers.json" "$tpl"
+# 質問ごとに答え方を変えられる(選択肢の差し替え・複数選択・記述だけ)
+has n6 "dataset.choices" "$tpl"; has n6b "dataset.multi" "$tpl"; has n6c "dataset.type" "$tpl"
 
 # --- publish ---
 (cd "$work" && "$RP" publish "$d1" > /dev/null 2>&1); rc=$?
@@ -145,6 +147,12 @@ has a10 "回答済み" "$(cat "$root/index.html")"
 out=$(cd "$work" && "$RP" answers "$d1" 2>&1); rc=$?
 [ "$rc" -eq 0 ] || ng a11 "answers が失敗: $out"
 has a11b "[OK] ボタンが押せる" "$out"; has a11c "[NG] 色が合う" "$out"; has a11d "少し暗い" "$out"; has a11e "全体に良い" "$out"
+# 差し替えた選択肢・複数選択・記述だけの回答も読める
+J2='{"items":[{"q":"どちらの色","type":"choice","result":"B案","note":""},{"q":"出た画面","type":"multi","result":["一覧","設定"],"note":""},{"q":"読み込みの秒数","type":"text","result":"","note":"3秒"},{"q":"未選択","type":"multi","result":[],"note":""}]}'
+post -H "$o" -H "$cj" --data "$J2" "$u/$rel/answers" > /dev/null
+out=$(cd "$work" && "$RP" answers "$d1" 2>&1)
+has a12 "[B案] どちらの色" "$out"; has a12b "[一覧、設定] 出た画面" "$out"; has a12c "[記述] 読み込みの秒数" "$out"
+has a12d "3秒" "$out"; has a12e "[未回答] 未選択" "$out"
 # wait: 回答が届くまで待ち、届いたら出して終わる。時間切れは 124
 rel2=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "demo/$(basename "$d2")")
 "$RP" wait "$d2" --timeout 20 > "$work/wait.out" 2>&1 &

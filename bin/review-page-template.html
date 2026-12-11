@@ -35,6 +35,7 @@
   .choices label { flex: 1; min-width: 5.5em; text-align: center; padding: 8px 4px;
     border: 1px solid var(--line); border-radius: 10px; cursor: pointer; position: relative; }
   .choices input { position: absolute; opacity: 0; pointer-events: none; }
+  .choices label:has(input:checked) { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .choices label:has(input[value="ok"]:checked) { border-color: var(--ok); color: var(--ok); font-weight: 600; }
   .choices label:has(input[value="ng"]:checked) { border-color: var(--warn); color: var(--warn); font-weight: 600; }
   .choices label:has(input[value="unsure"]:checked) { border-color: var(--accent); color: var(--accent); font-weight: 600; }
@@ -92,7 +93,11 @@
 </figure>
 
 <h2>確かめてほしいこと</h2>
-<!-- 回答欄。li に確かめてほしい点を1つずつ書く(文字だけ)。開くと各項目に OK / NG / わからない とメモ欄が付く -->
+<!-- 回答欄。li に確かめてほしい点を1つずつ書く(文字だけ)。開くと各項目に選択肢とメモ欄が付く
+     既定は OK / NG / わからない。質問に合わせて li に属性を付ける:
+       data-choices="A案|B案|どちらでもない"  選択肢を差し替える(| で区切る)
+       data-multi                              複数選べるようにする(data-choices と一緒に使う)
+       data-type="text"                        選択肢を出さず、記述欄だけにする -->
 <form id="answer">
   <ol class="ask">
     <li>確かめてほしい点を1つずつ書く</li>
@@ -109,19 +114,27 @@
   if (!form) return;
   const items = [...form.querySelectorAll('ol.ask > li')];
   const status = form.querySelector('.status');
-  const choices = [['ok', 'OK'], ['ng', 'NG'], ['unsure', 'わからない']];
+  const defaults = [['ok', 'OK'], ['ng', 'NG'], ['unsure', 'わからない']];
+  const kindOf = li => (li.dataset.type === 'text' ? 'text' : li.dataset.multi !== undefined ? 'multi' : 'choice');
   items.forEach((li, i) => {
     li.dataset.q = li.textContent.trim();
+    const kind = kindOf(li);
+    const list = li.dataset.choices
+      ? li.dataset.choices.split('|').map(t => t.trim()).filter(Boolean).map(t => [t, t]) : defaults;
     const box = document.createElement('div');
     box.className = 'choices';
-    for (const [value, text] of choices) {
-      const label = document.createElement('label');
-      const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'r' + i, value });
-      label.append(radio, text);
-      box.append(label);
+    if (kind !== 'text') {
+      for (const [value, text] of list) {
+        const label = document.createElement('label');
+        const input = Object.assign(document.createElement('input'),
+          { type: kind === 'multi' ? 'checkbox' : 'radio', name: 'r' + i, value });
+        label.append(input, text);
+        box.append(label);
+      }
     }
-    const note = Object.assign(document.createElement('textarea'),
-      { name: 'n' + i, rows: 1, placeholder: '気づいたこと(任意)' });
+    const note = Object.assign(document.createElement('textarea'), {
+      name: 'n' + i, rows: kind === 'text' ? 3 : 1,
+      placeholder: kind === 'text' ? 'ここに答えを書く' : '気づいたこと(任意)' });
     li.append(box, note);
   });
   // 開き直したら前の回答を入れておく(送り直すと上書き)
@@ -130,8 +143,10 @@
     for (const a of d.items || []) {
       const i = items.findIndex(li => li.dataset.q === a.q);
       if (i < 0) continue;
-      const radio = form.querySelector(`input[name="r${i}"][value="${CSS.escape(String(a.result))}"]`);
-      if (radio) radio.checked = true;
+      for (const v of [].concat(a.result ?? [])) {
+        const input = form.querySelector(`input[name="r${i}"][value="${CSS.escape(String(v))}"]`);
+        if (input) input.checked = true;
+      }
       form.elements['n' + i].value = a.note || '';
     }
     form.elements.comment.value = d.comment || '';
@@ -140,11 +155,12 @@
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const body = {
-      items: items.map((li, i) => ({
-        q: li.dataset.q,
-        result: form.querySelector(`input[name="r${i}"]:checked`)?.value || '',
-        note: form.elements['n' + i].value,
-      })),
+      items: items.map((li, i) => {
+        const kind = kindOf(li);
+        const checked = [...form.querySelectorAll(`input[name="r${i}"]:checked`)].map(x => x.value);
+        return { q: li.dataset.q, type: kind,
+          result: kind === 'multi' ? checked : checked[0] || '', note: form.elements['n' + i].value };
+      }),
       comment: form.elements.comment.value,
     };
     const button = form.querySelector('button');

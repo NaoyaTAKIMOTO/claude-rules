@@ -53,7 +53,7 @@ hook の中で例外が起きたときは、何もせずに通します(作業�
 
 1. Mac で一度だけ `~/claude-rules/bin/review-page setup` を実行します。launchd が `127.0.0.1:4790` で配信を常駐させ、`tailscale serve` が `https://<Mac の名前>.<tailnet>.ts.net:8447/` から中継します(tailnet の外には出しません)
 2. セッションは `review-page new "<テーマ>"` → 素材を置く → `review-page publish <フォルダ>` の順で作り、出た URL を返答に書きます
-3. ページの「確かめてほしいこと」は回答欄になっていて、iPhone から項目ごとに OK / NG / わからない とメモを送れます。回答はページのフォルダの `answers.json` に保存され、セッションは `review-page wait <フォルダ>` をバックグラウンドで待って受け取ります(`review-page answers <フォルダ>` で読み直せます)
+3. ページの「確かめてほしいこと」は回答欄になっていて、iPhone から項目ごとに OK / NG / わからない とメモを送れます。質問に合わせて、選択肢の差し替え(`data-choices`)・複数選択(`data-multi`)・記述だけ(`data-type="text"`)にもできます。回答はページのフォルダの `answers.json` に保存され、セッションは `review-page wait <フォルダ>` をバックグラウンドで待って受け取ります(`review-page answers <フォルダ>` で読み直せます)
 4. ページは `~/review-pages/<リポジトリ>/<日時-テーマ>/` に置かれ、一番上の URL が新しい順の一覧です。古いものは `review-page prune --days 30` で消せます
 
 macOS のアプリ版の Tailscale はフォルダを直接配信できない(sandbox の制限)ため、手元のサーバーを中継する形にしています。iPhone の Safari が動画に Range 要求を使うので、サーバーは Range に応えます。書き込みは各ページの回答口(`POST /<リポジトリ>/<ページ>/answers`)だけで、Host と Origin が tailnet のこの Mac(か 127.0.0.1)であること、JSON で 64KB 以下であることを確かめます。

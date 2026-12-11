@@ -162,11 +162,22 @@ def load_answers(page: str):
         return None
 
 
+def result_label(a: dict) -> str:
+    """OK / NG / わからない、差し替えた選択肢、複数選択(、でつなぐ)、記述だけを読める形にする。"""
+    if a.get("type") == "text":
+        return "記述"
+    r = a.get("result")
+    if isinstance(r, list):
+        r = "、".join(str(x) for x in r if str(x).strip())
+    r = str(r or "").strip()
+    return RESULTS.get(r, r) or "未回答"
+
+
 def format_answers(d: dict) -> str:
     lines = ["回答(%s)" % d.get("received", "")]
     for i, a in enumerate(d.get("items") or [], 1):
         a = a if isinstance(a, dict) else {}
-        lines.append("%d. [%s] %s" % (i, RESULTS.get(a.get("result"), "未回答"), a.get("q", "")))
+        lines.append("%d. [%s] %s" % (i, result_label(a), a.get("q", "")))
         if str(a.get("note") or "").strip():
             lines.append("   " + str(a["note"]).strip().replace("\n", "\n   "))
     if str(d.get("comment") or "").strip():

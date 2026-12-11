@@ -42,7 +42,7 @@ if [[ "$f" == *.md ]]; then
       kws=("[定期実行]" 指示文そのもの 無視する 確認する場面 docs/log.md) ;;
     review-page.md)
       kws=("review-page new" "review-page publish" tailnet funnel コミットしない シンボリックリンク
-            "review-page wait" 回答欄 バックグラウンド) ;;
+            "review-page wait" 回答欄 バックグラウンド data-choices data-multi data-type) ;;
     handoff.md)
       kws=(引き継ぎ資料 大目的 完了条件 次の一手 docs/handoff/ "~/.claude/handoffs/" 手を止める
             シリーズ名 "<リポジトリの略称>-<テーマの略称>#<回数>" 3dc-rctn#3 "英小文字と数字" "orca chat rename" "#0" 自分のセッション名 80%) ;;
