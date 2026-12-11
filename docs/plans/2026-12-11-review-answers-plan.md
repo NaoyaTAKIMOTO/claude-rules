@@ -32,8 +32,8 @@
 - [x] check.sh の review-page.md の必須語に「review-page wait」「回答」を足し、NG を確かめる
 - [x] 実装(ひな形・serve・answers・wait・一覧)
 - [x] 決まりと README を直す。run-tests.sh がすべて通る
-- [ ] main に入れ、Mac で setup をやり直す
-- [ ] 回答を送る確認ページを作り、iPhone で送れることをユーザーに確かめてもらう
+- [x] main に入れ、Mac で setup をやり直す
+- [x] 回答を送る確認ページを作り、iPhone で送れることをユーザーに確かめてもらう
 - [x] docs/log.md に記録する
 
 ## 進捗
@@ -94,3 +94,8 @@ NG(a12〜a12e): 複数選択の回答を読むと Traceback(list を辞書の鍵
 NG: 必須語「data-choices」「data-multi」「data-type」がない
 ```
 - 実装後に run-tests.sh がすべて PASS。Chrome と一時サーバーで4種類を選んで送り、開き直すと戻ること、answers で読めることを確かめた
+
+### 2026-12-11 iPhone での確認
+- 1回目(22:46): 複数選択だけ答えて送信。1つ選ぶ質問の未回答はユーザーがわざと飛ばしたもの
+- 2回目(22:48): OK、差し替えた選択肢(見やすい)、複数選択(3つ)、OK を送り直し、answers.json が上書きされた。iPhone から4種類とも答えて送れることを確かめた
+- ユーザーの回答: 確認では選択肢の差し替え・複数選択・記述のどれも要る
