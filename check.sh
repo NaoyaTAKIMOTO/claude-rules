@@ -33,7 +33,7 @@ if [[ "$f" == *.md ]]; then
            "実装が完了したとき" "デプロイするとき"
            hotfix/ リベース develop "linear history"
            "claude/*" 別のセッション 引き継ぎ
-           "最新の dev から作る" 完了条件 最初の返答 rules/ hooks 70%) ;;
+           "最新の dev から作る" 完了条件 最初の返答 rules/ hooks 80%) ;;
     guards.md)
       kws=("[force-push]" "[direct-commit]" "[merge-method]" "[media]" force-with-lease マージコミット squash 動画) ;;
     heavy-jobs.md)
@@ -45,7 +45,7 @@ if [[ "$f" == *.md ]]; then
             "review-page wait" 回答欄 バックグラウンド) ;;
     handoff.md)
       kws=(引き継ぎ資料 大目的 完了条件 次の一手 docs/handoff/ "~/.claude/handoffs/" 手を止める
-            シリーズ名 "<リポジトリの略称>-<テーマの略称>#<回数>" 3dc-rctn#3 "英小文字と数字" "orca chat rename" "#0" 自分のセッション名) ;;
+            シリーズ名 "<リポジトリの略称>-<テーマの略称>#<回数>" 3dc-rctn#3 "英小文字と数字" "orca chat rename" "#0" 自分のセッション名 80%) ;;
     *) echo "NG: $f の必須語の一覧がない"; exit 1 ;;
   esac
   for kw in "${kws[@]}"; do

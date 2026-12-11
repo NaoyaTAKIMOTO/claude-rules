@@ -1,4 +1,4 @@
-"""PostToolUse の hook。コンテキストの使用量が 70% を超えたら、引き継ぎの決まりを1セッションに1回だけ渡す。
+"""PostToolUse の hook。コンテキストの使用量が HANDOFF_THRESHOLD(80%)を超えたら、引き継ぎの決まりを1セッションに1回だけ渡す。
 hook の入力には使用量がないので、transcript の末尾にある直近の応答の usage から推定する。"""
 import json
 import os
@@ -7,10 +7,9 @@ import sys
 from typing import Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (emit_context, handoff_marker, handoff_text, read_event, run,  # noqa: E402
-                    touch)
+from common import (HANDOFF_THRESHOLD, emit_context, handoff_marker, handoff_text,  # noqa: E402
+                    read_event, run, touch)
 
-THRESHOLD = 0.70  # 使用量がこの割合を超えたら知らせる(残り 30%)
 DEFAULT_WINDOW = 200000
 LONG_WINDOW = 1000000  # モデル名に [1m] があるとき
 TAIL_BYTES = 1 << 20  # transcript の末尾をこれだけ読む
@@ -95,7 +94,7 @@ def main() -> None:
     used, model = got
     cwd = ev.get("cwd") or os.getcwd()
     win = window(cwd, model)
-    if used < win * THRESHOLD:
+    if used < win * HANDOFF_THRESHOLD:
         return
     head = ("コンテキストの使用量が約%d%%(%s / %s トークン)に達した。"
             "今の小さな作業の区切りで、下の手順で新しいセッションへ引き継ぐ。"

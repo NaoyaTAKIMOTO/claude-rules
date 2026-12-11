@@ -311,3 +311,24 @@ NG: 必須語「最初の返答」がない
 - 判断: wait は回答が「ある」ことで終わる(送り直しを待つ形にはしない)。待ち始める前に答えられても取りこぼさないため
 - 試験: 試験と必須語を先に足し、すべて NG を確かめてから実装した。JS は Chrome と一時サーバーで確かめた
 - 導入: 常駐サーバーは起動時のコードで動くので、反映後に review-page setup を実行し直す
+
+## 2026-12-11 引き継ぎの合図を 70% から 80% に上げる
+- ユーザーの問い: 区切りで引き継げるなら 70% は早すぎないか
+- 実測(~/.claude/projects の transcript 36 件。70% ちょうどで知らせた 31 件): 知らせてから終わるまでの使用量の増分は中央値 約1.5万、9割が 約3.5万以内、最大 約7万(応答85回。知らせの後も作業を続けた例)
+- 自動圧縮は窓 40 万でおよそ 36.4〜36.7 万(約92%)で起きていた。計画書の「およそ 38 万」より手前
+- 70%(28 万)では圧縮まで 約8.7万の余裕で、実際に要る量の5倍ほど。80%(32 万)なら 約4.7万で、31 件中 29 件が収まる
+- 85% 以上にしない理由: 文脈が長いほど精度が落ちる(context rot)。28→32 万での差は今回のデータでは測れていない
+- 見送り: 2段階の合図(75% で区切りに、85% ですぐ)。得るものに比べて仕組みが複雑になる
+- 変更: しきい値を common.py の HANDOFF_THRESHOLD にまとめ、context_watch と session_start(圧縮から戻ったときの文面)が同じ値を読む
+- 試験を先に変え(85% で知らせる・75% では知らせない・窓 40 万で 30 万は知らせず 33 万は知らせる・圧縮後の文面が 80%・必須語 80%)、失敗を確かめた。失敗したときの出力(文面の本文は省いた):
+```
+FAIL: check.sh CLAUDE.md
+NG: 必須語「80%」がない
+FAIL: check.sh rules/handoff.md
+NG: 必須語「80%」がない
+FAIL: test-hooks.sh
+NG(c1e): 出力がある: {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "コンテキストの使用量が約75%(150,000 / 200,000 トークン)に達した。…
+NG(c11b): 「80%」がない: {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "圧縮の前に、コンテキストの使用量が 70% を超えていた。…
+NG(c14a): 出力がある: {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "コンテキストの使用量が約75%(300,000 / 400,000 トークン)に達した。…
+```
+- 実装後: `bash run-tests.sh` がすべて PASS。`HOOK_PYTHON=/usr/bin/python3 bash test-hooks.sh` も OK

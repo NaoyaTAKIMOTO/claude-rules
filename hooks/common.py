@@ -8,6 +8,9 @@ import tempfile
 from typing import NamedTuple, Optional
 
 OWNER = "naoyatakimoto"
+# 引き継ぎを知らせる使用量の割合。過去の引き継ぎは知らせてから 1.5 万(中央値)〜3.5 万(9割)トークンで終わり、
+# 自動圧縮は窓 40 万のときおよそ 36.7 万で起きる。80% なら圧縮まで約 4.7 万の余裕がある(docs/log.md 2026-12-11)
+HANDOFF_THRESHOLD = 0.80
 RULES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rules")
 
 

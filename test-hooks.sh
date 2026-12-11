@@ -174,25 +174,28 @@ if sys.argv[4]: e["agent_id"]=sys.argv[4]
 print(json.dumps(e))' "$1" "$2" "$3" "${4:-}" | HOME="${CW_HOME:-$work/home-nomq}" "$pyabs" hooks/context_watch.py
 }
 tr="$work/tr"; mkdir -p "$tr"
-mktr "$tr/high.jsonl" 150000 0 claude-opus-5-5
+mktr "$tr/high.jsonl" 170000 0 claude-opus-5-5
+mktr "$tr/mid.jsonl" 150000 0 claude-opus-5-5
 mktr "$tr/low.jsonl" 100000 0 claude-opus-5-5
 mktr "$tr/side.jsonl" 100000 190000 claude-opus-5-5
-mktr "$tr/1m.jsonl" 150000 0 'claude-opus-5-5[1m]'
+mktr "$tr/1m.jsonl" 170000 0 'claude-opus-5-5[1m]'
 out=$(cw C1 "$tr/high.jsonl" "$own"); has c1a 引き継ぎ資料 "$out"; has c1b "/own/docs/handoff/YYYY" "$out"
-has c1c '"hookEventName": "PostToolUse"' "$out"; has c1d 75% "$out"
+has c1c '"hookEventName": "PostToolUse"' "$out"; has c1d 85% "$out"
+# しきい値は 80%。75% では知らせない
+none c1e "$(cw C1E "$tr/mid.jsonl" "$own")"
 none c2 "$(cw C2 "$tr/low.jsonl" "$own")"
 none c3 "$(cw C1 "$tr/high.jsonl" "$own")"
 none c4 "$(cw C4 "$tr/high.jsonl" "$own" agent-1)"
 none c5 "$(cw C5 "$tr/side.jsonl" "$own")"
 none c6 "$(cw C6 "$tr/1m.jsonl" "$own")"
 none c7 "$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=400k cw C7 "$tr/high.jsonl" "$own")"
-has c8 引き継ぎ資料 "$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=130000 cw C8 "$tr/low.jsonl" "$own")"
+has c8 引き継ぎ資料 "$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=120000 cw C8 "$tr/low.jsonl" "$own")"
 # 渡す文面には両方の置き場所が書いてあるので、「置き場所:」の行で確かめる
 out=$(cw C9 "$tr/high.jsonl" "$work/other"); has c9 "置き場所: ~/.claude/handoffs/" "$out"
 out=$(cw C10 "$tr/none.jsonl" "$own"); code=$?
 none c10 "$out"; [ "$code" = 0 ] || { echo "NG(c10): 終了コード $code"; fail=1; }
 # 印のあるセッションが圧縮から戻ったら渡し直す
-has c11 引き継ぎ資料 "$(sid C1 ss compact)"
+out=$(sid C1 ss compact); has c11 引き継ぎ資料 "$out"; has c11b 80% "$out"
 none c12 "$(sid C2 ss compact)"
 # 窓の大きさは settings の autoCompactWindow から読む(modelSettings が優先。後の settings ほど優先。環境変数が最優先)
 mkst() { mkdir -p "$(dirname "$1")" && printf '%s' "$2" > "$1"; }
@@ -202,8 +205,10 @@ mkst "$work/ha/.claude/settings.json" '{"autoCompactWindow": 400000, "modelSetti
 mkst "$work/hs/.claude/settings.json" '{"autoCompactWindow": 130000}'
 mkst "$work/proj/.claude/settings.local.json" '{"autoCompactWindow": 180000}'
 mktr "$tr/300k.jsonl" 300000 0 claude-opus-5-5
+mktr "$tr/330k.jsonl" 330000 0 claude-opus-5-5
 none c13 "$(CW_HOME="$work/hw" cw C13 "$tr/high.jsonl" "$own")"
-has c14 75% "$(CW_HOME="$work/hw" cw C14 "$tr/300k.jsonl" "$own")"
+none c14a "$(CW_HOME="$work/hw" cw C14A "$tr/300k.jsonl" "$own")"
+has c14b 82% "$(CW_HOME="$work/hw" cw C14 "$tr/330k.jsonl" "$own")"
 none c15 "$(CW_HOME="$work/hm" cw C15 "$tr/high.jsonl" "$own")"
 none c16 "$(CW_HOME="$work/ha" cw C16 "$tr/high.jsonl" "$own")"
 none c17a "$(CW_HOME="$work/hw" cw C17 "$tr/low.jsonl" "$work/proj")"

@@ -5,7 +5,7 @@ import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (emit_context, handoff_marker, handoff_text, read_event,  # noqa: E402
+from common import (HANDOFF_THRESHOLD, emit_context, handoff_marker, handoff_text, read_event,  # noqa: E402
                     repo_info, rules_file, run, scheduled_marker, scheduled_text)
 
 LIMIT = 10000  # additionalContext の上限(これを超えると Claude に届かない)
@@ -52,7 +52,8 @@ def main() -> None:
         marker = handoff_marker(sid)
         if marker and os.path.exists(marker):
             parts.append(handoff_text(ev.get("cwd") or os.getcwd(),
-                                      "圧縮の前に、コンテキストの使用量が 70% を超えていた。"
+                                      "圧縮の前に、コンテキストの使用量が %d%% を超えていた。"
+                                      % round(HANDOFF_THRESHOLD * 100) +
                                       "まだ引き継いでいなければ、下の手順で引き継ぐ。"))
     text = "\n\n".join(p for p in parts if p)
     if text:
