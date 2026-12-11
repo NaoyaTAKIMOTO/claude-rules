@@ -43,7 +43,8 @@ if [[ "$f" == *.md ]]; then
     review-page.md)
       kws=("review-page new" "review-page publish" tailnet funnel コミットしない シンボリックリンク) ;;
     handoff.md)
-      kws=(引き継ぎ資料 大目的 完了条件 次の一手 docs/handoff/ "~/.claude/handoffs/" 手を止める) ;;
+      kws=(引き継ぎ資料 大目的 完了条件 次の一手 docs/handoff/ "~/.claude/handoffs/" 手を止める
+            シリーズ名 "<リポジトリ>-<テーマ>#<回数>" "orca chat rename" "#0") ;;
     *) echo "NG: $f の必須語の一覧がない"; exit 1 ;;
   esac
   for kw in "${kws[@]}"; do
