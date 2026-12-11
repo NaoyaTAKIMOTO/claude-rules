@@ -80,8 +80,9 @@ def window(cwd: str, model: str) -> int:
 
 
 # 新しいセッションを起動するコマンド。目的を分けたときは 80% の合図が来ないので、起動の直後に名前の決まりを渡す
-# 行頭かコマンドの区切り(; & | ( ` 改行)の直後にあるときだけ。文字列や検索の中に現れただけでは反応しない
-LAUNCH = re.compile(r"(?:^|[;&|(`\n])\s*(?:\S*/)?orca\s+(?:agent\s+launch|worktree\s+create\b.*\s--agent\b)",
+# 行頭かコマンドの区切り(; & | $( 改行)の直後にあるときだけ。文字列や検索の中に現れただけでは反応しない
+# (バッククォートとかっこだけは区切りにしない。Markdown や文の中に多いため)
+LAUNCH = re.compile(r"(?:^|[;&|\n]|\$\()\s*(?:\S*/)?orca\s+(?:agent\s+launch|worktree\s+create\b.*\s--agent\b)",
                     re.S)
 LAUNCH_HEAD = ("新しいセッションを起動した。下の決まりで、そのセッションの名前をシリーズ名にする"
                "(まだなら今すぐ orca chat rename で付け直す)。")

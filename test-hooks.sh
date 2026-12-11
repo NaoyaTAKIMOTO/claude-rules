@@ -231,6 +231,7 @@ none l6 "$(lc L6 'orca agent launch --help')"
 # コマンドとして動かしたときだけ。文字列や検索の中に現れただけでは渡さない
 none l8 "$(lc L8 'grep -n "orca agent launch" README.md')"
 none l9 "$(lc L9 "echo 'orca worktree create --name x --agent claude'")"
+none l11 "$(lc L11 'git commit -m "原因: \`orca worktree create --agent claude\` で起動 (orca agent launch も)"')"
 has l10 シリーズ名 "$(lc L10 'id=$(orca agent launch --agent claude --json)')"
 # 引き継ぎで渡す文面にも、名前の決まりが入る
 has l7 "orca chat rename" "$(cw L7 "$tr/high.jsonl" "$own")"
