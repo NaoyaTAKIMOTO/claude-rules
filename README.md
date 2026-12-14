@@ -38,8 +38,8 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
 
 | hook | 働き |
 |---|---|
-| `hooks/pretool_bash.py`(PreToolUse・Bash) | `rules/guards.md` の操作(force push、main・dev への直接コミット、`--merge` 以外の PR マージ、動画・音声のコミット)を止め、該当する行を理由として示す |
-| `hooks/session_start.py`(SessionStart) | 対象のリポジトリかどうかと統合ブランチ(dev / develop)を伝える。mq がある Mac では `rules/heavy-jobs.md` を、`review-page setup` 済みの Mac の自分のリポジトリでは `rules/review-page.md` を渡す |
+| `hooks/pretool_bash.py`(PreToolUse・Bash) | `rules/guards.md` の操作(force push、main・dev への直接コミット、`--merge` 以外の PR マージ、動画・音声のコミット、`docs/goals.md` の枝を指さない新しい計画書、書式を満たさない `docs/goals.md`)を止め、該当する行を理由として示す。既存の計画書が枝を指していないときと、goals.md のないリポジトリに計画書を足すときは、止めずに知らせる |
+| `hooks/session_start.py`(SessionStart) | 対象のリポジトリかどうかと統合ブランチ(dev / develop)を伝える。mq がある Mac では `rules/heavy-jobs.md` を、`review-page setup` 済みの Mac の自分のリポジトリでは `rules/review-page.md` を渡す。`docs/goals.md` があれば、最終更新から 14 日を超えた難所を示す |
 | `hooks/prompt_submit.py`(UserPromptSubmit) | 指示文が `[定期実行]` で始まるときだけ `rules/scheduled.md` を渡す |
 | `hooks/context_watch.py`(PostToolUse) | コンテキストの使用量が 80% を超えたら、`rules/handoff.md` と引き継ぎ資料の置き場所を1セッションに1回渡す。圧縮から戻ったときは SessionStart が渡し直す。サブエージェントでは動かない。すべてのリポジトリで働く(置き場所は、自分のリポジトリなら `docs/handoff/`、それ以外は `~/.claude/handoffs/`)。`orca agent launch` / `orca worktree create --agent` を実行した直後には、名前の決まり `rules/session-name.md` を毎回渡す(目的を分けたときは 80% の合図が来ないため) |
 
@@ -82,5 +82,6 @@ push すると GitHub Actions でも同じ検査が動きます。
 | `install.sh` | Mac 用の導入スクリプト(hook の登録を含む) |
 | `update.sh` | Mac の SessionStart フックから呼ぶ更新スクリプト |
 | `check.sh` | 本文とスクリプトの上限・必須語の検査 |
-| `test-setup-cloud.sh` / `test-install.sh` / `test-update.sh` / `test-hooks.sh` | スクリプトと hook の試験 |
+| `bin/check-goals` | 各リポジトリの `docs/goals.md`(目標の木)が書式 `rules/goals.md` を満たすかの検査 |
+| `test-setup-cloud.sh` / `test-install.sh` / `test-update.sh` / `test-hooks.sh` / `test-goals.sh` | スクリプトと hook の試験 |
 | `run-tests.sh` | すべての検査と試験を実行する |

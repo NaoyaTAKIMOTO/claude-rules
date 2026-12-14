@@ -1,10 +1,12 @@
 """SessionStart の hook。対象のリポジトリかどうかと統合ブランチを伝え、mq がある Mac では重いジョブの決まりを、
-review-page setup 済みの Mac では確認ページの決まりを渡す。"""
+review-page setup 済みの Mac では確認ページの決まりを渡す。目標の木(docs/goals.md)の放置された難所も示す。"""
+import datetime
 import os
 import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import goals  # noqa: E402
 from common import (HANDOFF_THRESHOLD, emit_context, handoff_marker, handoff_text, read_event,  # noqa: E402
                     repo_info, rules_file, run, scheduled_marker, scheduled_text)
 
@@ -25,6 +27,25 @@ def repo_line(cwd: str) -> str:
     return "このリポジトリ(%s)は共通ルールの対象。%s" % (name, branch)
 
 
+def stale_text(cwd: str) -> str:
+    """最終更新から goals.STALE_DAYS 日を超えた難所。自分のリポジトリで、docs/goals.md があるときだけ。"""
+    info = repo_info(cwd)
+    if not info or not info.own:
+        return ""
+    text = goals.read(os.path.join(info.root, goals.GOALS_PATH))
+    if text is None:
+        return ""
+    today = datetime.date.today()
+    spots = goals.stale(text, today)
+    if not spots:
+        return ""
+    lines = ["- %s: %s(最終更新 %s、%d 日前)" % (h.id, h.text, h.updated, (today - h.updated).days)
+             for h in spots]
+    return ("放置された難所(docs/goals.md で、最終更新から %d 日を超えたもの):\n%s\n"
+            "このセッションの目的がこれらに効くかを考える。作業か判断をつけたら、その難所の最終更新を書き換える"
+            % (goals.STALE_DAYS, "\n".join(lines)))
+
+
 def has_mq() -> bool:
     return bool(shutil.which("mq")) or os.access(os.path.expanduser("~/.local/bin/mq"), os.X_OK)
 
@@ -39,7 +60,7 @@ def main() -> None:
     ev = read_event()
     cwd = ev.get("cwd") or os.getcwd()
     line = repo_line(cwd)
-    parts = [line]
+    parts = [line, stale_text(cwd)]
     if has_mq():
         parts.append(rules_file("heavy-jobs.md").strip())
     if line and has_review_pages():  # 自分のリポジトリでだけ渡す

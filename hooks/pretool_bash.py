@@ -1,11 +1,13 @@
-"""PreToolUse(Bash)の hook。自分のリポジトリで、rules/guards.md の操作を止める。"""
+"""PreToolUse(Bash)の hook。自分のリポジトリで、rules/guards.md の操作を止めるか、止めずに知らせる。"""
 import os
 import shlex
 import sys
 from typing import List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import RepoInfo, emit_deny, git, guard_text, read_event, repo_info, run  # noqa: E402
+import goals  # noqa: E402
+from common import (RepoInfo, emit_context, emit_deny, git, guard_text, read_event, repo_info,  # noqa: E402
+                    run)
 
 PUNCT = "();<>|&\n"
 SEP_CHARS = set(";&|\n()")
@@ -91,7 +93,8 @@ def added_files(root: str, here: str, args: List[str]) -> List[str]:
     paths = [a for a in args if not a.startswith("-")]
     if any(os.path.isdir(resolve(here, p)) for p in paths):
         return changed(root)
-    return paths
+    real = os.path.realpath(root)
+    return [os.path.relpath(os.path.realpath(resolve(here, p)), real) for p in paths]
 
 
 def switched_branch(sub: str, args: List[str]) -> Optional[str]:
@@ -106,7 +109,34 @@ def switched_branch(sub: str, args: List[str]) -> Optional[str]:
     return positional[0] if len(positional) == 1 and positional[0] != "-" else None
 
 
-def check_commit(info: RepoInfo, args: List[str], staged_extra: List[str]) -> Optional[str]:
+def check_goals(root: str, files: List[str], notes: List[str]) -> Optional[str]:
+    """目標の木(docs/goals.md)と計画書の形を見る。書式は rules/goals.md。"""
+    plans = sorted({f for f in files if goals.PLAN_RE.match(f)})
+    text = goals.read(os.path.join(root, goals.GOALS_PATH))
+    if goals.GOALS_PATH in files and text is not None:
+        errors = goals.check_text(text)
+        if errors:
+            return guard_text("goals-format") + "\n" + "\n".join("- " + e for e in errors)
+    is_new = {p: git(root, "cat-file", "-e", "HEAD:" + p) is None for p in plans}
+    if text is None:
+        if any(is_new.values()):
+            notes.append(guard_text("goals-missing"))
+        return None
+    ids = goals.branch_ids(text)
+    new, old = [], []  # type: List[str], List[str]
+    for p in plans:
+        if not goals.refs(goals.read(os.path.join(root, p)) or "") & ids:
+            (new if is_new[p] else old).append(p)
+    if old:
+        notes.append(guard_text("goals-plan-old") + "\n対象: " + ", ".join(old))
+    if new:
+        return "%s\n対象: %s\ndocs/goals.md の枝: %s" % (
+            guard_text("goals-plan"), ", ".join(new), ", ".join(sorted(ids)) or "(まだない)")
+    return None
+
+
+def check_commit(info: RepoInfo, args: List[str], staged_extra: List[str],
+                 notes: List[str]) -> Optional[str]:
     b = info.branch
     if b and (b == info.integration
               or (b == "main" and info.integration and not info.is_rules_repo)):
@@ -117,7 +147,7 @@ def check_commit(info: RepoInfo, args: List[str], staged_extra: List[str]) -> Op
         files += changed(info.root, untracked=False)
     if any(f.rsplit(".", 1)[-1].lower() in MEDIA_EXT for f in files if "." in f):
         return guard_text("media")
-    return None
+    return check_goals(info.root, files, notes)
 
 
 def check_merge(info: RepoInfo, args: List[str]) -> Optional[str]:
@@ -134,8 +164,9 @@ def resolve(base: str, path: str) -> str:
     return os.path.normpath(os.path.join(base, os.path.expanduser(path)))
 
 
-def check(command: str, cwd: str) -> Optional[str]:
-    """止める理由文を返す。止めないなら None。"""
+def check(command: str, cwd: str, notes: Optional[List[str]] = None) -> Optional[str]:
+    """止める理由文を返す。止めないなら None。止めずに知らせる文は notes に足す。"""
+    notes = [] if notes is None else notes
     try:
         segments = split_commands(command)
     except ValueError:
@@ -173,7 +204,7 @@ def check(command: str, cwd: str) -> Optional[str]:
             elif sub == "push":
                 reason = check_push(info, args)
             else:
-                reason = check_commit(info, args, added.get(info.root, []))
+                reason = check_commit(info, args, added.get(info.root, []), notes)
         elif seg[0] == "gh" and seg[1:3] == ["pr", "merge"]:
             info = repo_info(loc)
             if info and info.own:
@@ -186,9 +217,12 @@ def check(command: str, cwd: str) -> Optional[str]:
 def main() -> None:
     ev = read_event()
     command = (ev.get("tool_input") or {}).get("command") or ""
-    reason = check(command, ev.get("cwd") or os.getcwd())
+    notes = []  # type: List[str]
+    reason = check(command, ev.get("cwd") or os.getcwd(), notes)
     if reason:
         emit_deny(reason)
+    elif notes:
+        emit_context("PreToolUse", "\n".join(notes))
 
 
 if __name__ == "__main__":

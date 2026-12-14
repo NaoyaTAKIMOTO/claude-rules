@@ -44,6 +44,10 @@ none() { # $1=試験名 $2=出力
   [ -z "$2" ] || { echo "NG($1): 出力がある: $2"; fail=1; }
 }
 
+has() { # $1=試験名 $2=含むべき文字列 $3=出力
+  case "$3" in *"$2"*) ;; *) echo "NG($1): 「$2」がない: $3"; fail=1 ;; esac
+}
+
 # --- PreToolUse(Bash) ---
 deny p1 force-push "$(pre own feat/a 'git push --force origin feat/a')"
 deny p2 force-push "$(pre own feat/a 'git push origin feat/a -f')"
@@ -105,10 +109,97 @@ g -C "$own" reset -q
 none p33a "$(pre own-nodev main 'gh pr merge 3 --squash')"
 none p33b "$(pre rules main 'gh pr merge 3 --squash')"
 
-# --- SessionStart / UserPromptSubmit ---
-has() { # $1=試験名 $2=含むべき文字列 $3=出力
-  case "$3" in *"$2"*) ;; *) echo "NG($1): 「$2」がない: $3"; fail=1 ;; esac
+# --- 目標の木(docs/goals.md)と計画書の形 ---
+warn() { # $1=試験名 $2=印 $3=出力。止めずに知らせる
+  case "$3" in
+    *'"permissionDecision"'*) echo "NG($1): 止めている: $3"; fail=1 ;;
+    *'"additionalContext"'*"[$2]"*) ;;
+    *) echo "NG($1): [$2] を知らせていない: $3"; fail=1 ;;
+  esac
 }
+today=$(date +%Y-%m-%d)
+goals_md() { # $1=放置されていない難所の日付
+  cat <<EOF
+# 目標の木
+
+## G1 大目的: 試しの製品を、使う人の手に届ける
+- 測り方: 4週後に、毎週使う人が10人いる
+- 難所:
+  - G1-H1: 値段が決まらない (最終更新 2020-01-01)
+  - G1-H2: 実機がない (最終更新 $1)
+- 優先の順: 速さより確実さを優先する
+- 中目的の候補:
+  - G1-A: 先に売る / G1-H1 / 2週
+  - G1-B: 先に作る / G1-H2 / 4週
+  - 選んだもの: G1-A。B を選ばない理由: 実機が届くまで動けない
+EOF
+}
+mkrepo goals https://github.com/NaoyaTAKIMOTO/g.git dev feat/a
+gd="$work/goals"
+mkdir -p "$gd/docs/plans" && goals_md "$today" > "$gd/docs/goals.md"
+printf '# 古い計画\n- 目的: 前からある\n' > "$gd/docs/plans/2020-01-01-old.md"
+g -C "$gd" add docs && g -C "$gd" commit -qm goals && g -C "$gd" checkout -q feat/a && g -C "$gd" merge -q main
+plan() { printf '# 計画\n%s\n' "$2" > "$gd/docs/plans/$1"; }
+reset_goals() { g -C "$gd" reset -q --hard && g -C "$gd" clean -qfd; }
+plan 2026-12-14-new.md '- 指す枝: G1-H1(値段を決める)'
+g -C "$gd" add docs/plans
+none k1 "$(pre goals feat/a 'git commit -m plan')"
+reset_goals
+plan 2026-12-14-new.md '- 大目的: 計画ごとに書き直した目的'
+g -C "$gd" add docs/plans
+out=$(pre goals feat/a 'git commit -m plan'); deny k2 goals-plan "$out"; has k2b "2026-12-14-new.md" "$out"
+reset_goals
+# goals.md にない枝や、根(G1)だけを指しても通さない
+plan 2026-12-14-new.md '- 指す枝: G9-H9'
+g -C "$gd" add docs/plans
+deny k3 goals-plan "$(pre goals feat/a 'git commit -m plan')"
+reset_goals
+plan 2026-12-14-new.md '- 指す枝: G1'
+g -C "$gd" add docs/plans
+deny k3b goals-plan "$(pre goals feat/a 'git commit -m plan')"
+reset_goals
+# 中目的の候補(G1-A)を指してもよい。日本語の文に続けて書いてもよい
+plan 2026-12-14-new.md '- この計画はG1-Aを進める'
+g -C "$gd" add docs/plans
+none k4 "$(pre goals feat/a 'git commit -m plan')"
+reset_goals
+# 同じコマンドの前段の add も見る
+plan 2026-12-14-new.md '- 枝なし'
+deny k5 goals-plan "$(pre goals feat/a 'git add docs/plans/2026-12-14-new.md && git commit -m plan')"
+deny k5b goals-plan "$(pre goals feat/a 'git add -A && git commit -m plan')"
+deny k5c goals-plan "$(pre goals feat/a 'cd docs && git add plans/2026-12-14-new.md && git commit -m plan')"
+reset_goals
+# 既存の計画書は止めずに知らせる
+printf -- '- 追記\n' >> "$gd/docs/plans/2020-01-01-old.md"
+warn k6 goals-plan-old "$(pre goals feat/a 'git commit -am plan')"
+reset_goals
+# 計画書の外のファイルは見ない
+echo y > "$gd/f.txt" && g -C "$gd" add f.txt
+none k7 "$(pre goals feat/a 'git commit -m x')"
+reset_goals
+# goals.md のないリポジトリでは止めず、作るように知らせる
+mkdir -p "$own/docs/plans" && plan_own="$own/docs/plans/2026-12-14-x.md" && printf '# 計画\n' > "$plan_own"
+g -C "$own" add docs
+warn k8 goals-missing "$(pre own feat/a 'git commit -m plan')"
+g -C "$own" reset -q
+# 既存の計画書に手を入れるだけなら知らせない
+g -C "$own" add docs && g -C "$own" commit -qm plan && echo '- 追記' >> "$plan_own"
+none k8b "$(pre own feat/a 'git commit -am plan')"
+g -C "$own" reset -q --hard HEAD~1
+# 書式を満たさない goals.md はコミットさせない。満たすなら通す
+goals_md "$today" | sed 's/^- 測り方: .*/- 測り方: 未定/' > "$gd/docs/goals.md" && g -C "$gd" add docs
+out=$(pre goals feat/a 'git commit -m goals'); deny k9 goals-format "$out"; has k9b 測り方 "$out"
+reset_goals
+goals_md 2026-12-01 > "$gd/docs/goals.md" && g -C "$gd" add docs
+none k10 "$(pre goals feat/a 'git commit -m goals')"
+reset_goals
+# 他人のリポジトリでは見ない
+mkdir -p "$work/other/docs/plans" && printf '# 計画\n' > "$work/other/docs/plans/2026-12-14-x.md"
+g -C "$work/other" add docs
+none k11 "$(pre other feat/a 'git commit -m plan')"
+g -C "$work/other" reset -q && rm -rf "$work/other/docs"
+
+# --- SessionStart / UserPromptSubmit ---
 pyabs=$(command -v "$PY")
 mkdir -p "$work/home-nomq" "$work/home-mq/.local/bin"
 printf '#!/bin/sh\n' > "$work/home-mq/.local/bin/mq" && chmod +x "$work/home-mq/.local/bin/mq"
@@ -149,6 +240,19 @@ sid S1 up '[定期実行] 依存を更新する' > /dev/null
 has u5 指示文そのもの "$(sid S1 ss compact)"
 none u6 "$(sid S2 ss compact)"
 none u7 "$(sid S1 ss startup)"
+# 最終更新から 14 日を超えた難所を、セッションの始めに示す
+out=$(ss "$work/home-nomq" "$gd"); has n1a 放置された難所 "$out"; has n1b "G1-H1: 値段が決まらない" "$out"
+case "$out" in *G1-H2*) echo "NG(n2): 放置されていない難所も示した: $out"; fail=1 ;; esac
+ago() { "$PY" -c 'import datetime,sys; print(datetime.date.today()-datetime.timedelta(days=int(sys.argv[1])))' "$1"; }
+goals_md "$(ago 14)" | sed 's/2020-01-01/'"$today"'/' > "$gd/docs/goals.md"
+case "$(ss "$work/home-nomq" "$gd")" in *放置*) echo "NG(n3): 14日ちょうどで示した"; fail=1 ;; esac
+goals_md "$(ago 15)" | sed 's/2020-01-01/'"$today"'/' > "$gd/docs/goals.md"
+has n3b "G1-H2: 実機がない" "$(ss "$work/home-nomq" "$gd")"
+goals_md "$today" | sed 's/2020-01-01/'"$today"'/' > "$gd/docs/goals.md"
+case "$(ss "$work/home-nomq" "$gd")" in *放置*) echo "NG(n4): 今日の日付なのに示した"; fail=1 ;; esac
+echo 'こわれた goals.md' > "$gd/docs/goals.md"
+has n5 共通ルールの対象 "$(ss "$work/home-nomq" "$gd")"
+reset_goals
 
 # --- PostToolUse(コンテキストの使用量を見て引き継ぎを促す) ---
 unset CLAUDE_CODE_AUTO_COMPACT_WINDOW

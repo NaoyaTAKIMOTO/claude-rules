@@ -41,7 +41,7 @@
 <body>
 <main>
   <h1>claude-rules の状況</h1>
-  <p class="sub">最終更新: 2026-12-04</p>
+  <p class="sub">最終更新: 2026-12-14</p>
 
   <h2>全体像</h2>
   <div class="card diagram">
@@ -75,6 +75,34 @@
     </svg>
   </div>
 
+  <h2>目標の木と形の強制(2026-12-14)</h2>
+  <div class="card diagram">
+    <svg viewBox="0 0 800 210" role="img" aria-label="各リポジトリの docs/goals.md を、検査・コミット時の hook・セッション開始の hook が見る流れ">
+      <rect class="box src" x="270" y="10" width="260" height="62" rx="8"></rect>
+      <text x="400" y="36" text-anchor="middle">各リポジトリの docs/goals.md</text>
+      <text x="400" y="56" text-anchor="middle" class="small">大目的・測り方・難所・優先の順・候補(書式は rules/goals.md)</text>
+
+      <rect class="box" x="10" y="120" width="250" height="78" rx="8"></rect>
+      <text x="135" y="144" text-anchor="middle">bin/check-goals</text>
+      <text x="135" y="164" text-anchor="middle" class="small">形だけを検査。空・特になし・未定は NG</text>
+      <text x="135" y="182" text-anchor="middle" class="small">候補は2つ以上、選ばない理由つき</text>
+
+      <rect class="box" x="275" y="120" width="250" height="78" rx="8"></rect>
+      <text x="400" y="144" text-anchor="middle">コミット時の hook</text>
+      <text x="400" y="164" text-anchor="middle" class="small">新しい計画書が枝を指さない → 止める</text>
+      <text x="400" y="182" text-anchor="middle" class="small">既存の計画書・goals.md なし → 知らせる</text>
+
+      <rect class="box" x="540" y="120" width="250" height="78" rx="8"></rect>
+      <text x="665" y="144" text-anchor="middle">セッション開始の hook</text>
+      <text x="665" y="164" text-anchor="middle" class="small">最終更新から 14 日を超えた難所を</text>
+      <text x="665" y="182" text-anchor="middle" class="small">「放置された難所」として示す</text>
+
+      <path class="arrow" d="M330,72 C280,95 170,100 140,118"></path>
+      <path class="arrow" d="M400,72 L400,118"></path>
+      <path class="arrow" d="M470,72 C520,95 630,100 660,118"></path>
+    </svg>
+  </div>
+
   <h2>進捗</h2>
   <div class="card">
     <ul>
@@ -94,6 +122,8 @@
       <li class="done">2026-12-04 コンテキストの使用量が 70%(2026-12-11 に 80% へ変更)を超えたら引き継ぎを促す hook(PostToolUse の context_watch.py)と rules/handoff.md。自動圧縮の窓を 400000 に揃える</li>
       <li class="done">2026-12-04 確認ページ(bin/review-page と rules/review-page.md)。tailnet の中だけで iPhone から見る。Mac に導入済み</li>
       <li class="done">確認ページを iPhone で確かめた(ページ・図解・スクショ・動画の途中再生・音声・一覧。ユーザーが確認)</li>
+      <li class="done">2026-12-14 PM エージェントの計画(docs/plans/2026-12-14-pm-agent.md)の段階0の claude-rules の分と段階1: 出典の確認、rules/goals.md、bin/check-goals、コミット時の検査、放置された難所の表示、CLAUDE.md の1行</li>
+      <li>PM エージェント: 3リポジトリの docs/goals.md の下書き(段階0の残り)、rules/pm.md と定期実行(段階2)、4週の試行(段階3)</li>
       <li>クラウド環境のセットアップスクリプトを新しい setup-cloud.sh に差し替える(ユーザーが設定画面で行う)</li>
     </ul>
   </div>
@@ -105,6 +135,7 @@
       <li>クラウドのセッションで <code>claude/*</code> のブランチ名を求められると、<code>feat/&lt;テーマ&gt;</code> と食い違う</li>
       <li>小さな指摘を見送り中(一覧は <code>docs/log.md</code>)。主なもの: 取得結果が HTML のエラーページでも置き換わる、定期実行で確認が必要な場面の扱い、フォークの見分け方</li>
       <li>superpowers の設計書の置き場所を指定していない</li>
+      <li>目標の木の hook は形だけを見る。難所の見立てが正しいか、候補を本気で比べたかは見ない(PM エージェントとユーザーが見る)。計画書の検査は作業ツリーの内容を読む近似</li>
       <li>確認ページの小さな指摘を見送り中(一覧は <code>docs/log.md</code>)。hook は <code>~/review-pages/.base-url</code> があるかで判定する(serve が止まっていても決まりを渡す)</li>
       <li>引き継ぎの hook は使用量を transcript から推定する(直前の応答の時点の値)。窓が 40 万より小さいモデルでは、知らせる前に圧縮されうる。プロジェクトの settings は cwd 直下だけを見る</li>
       <li>クラウドは <code>~/.claude/settings.json</code> を読まないと公式に書かれている。セットアップスクリプトで書いた hook が効くかは未確認。効かなければ、クラウドでは rules/ の文面を本文の後ろに付け足す(止める仕組みはない)</li>
