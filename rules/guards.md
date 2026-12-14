@@ -7,6 +7,7 @@ claude-rules の hooks/pretool_bash.py が、自分のリポジトリでこれ�
 - [media] 動画や音声は容量が大きいので git に入れず(.gitignore)、ファイルとして直接送る
 - [goals-plan] 新しい計画書は、目的を書き直さずに docs/goals.md の枝(例: G1-H1)を指し、どの難所に効くかを書く(書式は rules/goals.md)
 - [goals-format] docs/goals.md が書式(rules/goals.md)を満たしていない。下の理由を直してからコミットする(確かめるには bin/check-goals)
+- [goals-first] 計画書がまだないリポジトリでは、最初の計画書より先に docs/goals.md(目標の木)を作る(書式は rules/goals.md)
 
 ## 止めずに知らせるもの
 同じ hook が、コミットを止めずにこれらを知らせる。

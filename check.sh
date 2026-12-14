@@ -36,10 +36,11 @@ if [[ "$f" == *.md ]]; then
            "最新の dev から作る" 完了条件 最初の返答 rules/ hooks 80% docs/goals.md rules/goals.md 難所) ;;
     guards.md)
       kws=("[force-push]" "[direct-commit]" "[merge-method]" "[media]" force-with-lease マージコミット squash 動画
-           "[goals-plan]" "[goals-format]" "[goals-plan-old]" "[goals-missing]" 止めずに知らせる) ;;
+           "[goals-plan]" "[goals-format]" "[goals-first]" "[goals-plan-old]" "[goals-missing]" 止めずに知らせる) ;;
     goals.md)
       kws=(docs/goals.md "## G1 大目的:" 測り方 難所 "G1-H1:" "最終更新 YYYY-MM-DD" 優先の順 "より" 中目的の候補
-           "2つ以上" "選んだもの:" 理由 特になし 未定 "14 日" bin/check-goals 計画書 書き直さず ユーザーだけ 解けた難所) ;;
+           "2つ以上" "選んだもの:" 理由 特になし 未定 "14 日" bin/check-goals 計画書 書き直さず ユーザーだけ 解けた難所
+           最初の計画書) ;;
     heavy-jobs.md)
       kws=("mq submit" "--timeout 7000" 待ち直す "mq hold" e2e-speed) ;;
     scheduled.md)

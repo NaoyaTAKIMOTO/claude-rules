@@ -177,13 +177,19 @@ reset_goals
 echo y > "$gd/f.txt" && g -C "$gd" add f.txt
 none k7 "$(pre goals feat/a 'git commit -m x')"
 reset_goals
-# goals.md のないリポジトリでは止めず、作るように知らせる
+# 計画書が1本もなく goals.md もないリポジトリでは、最初の計画書を止める(先に目標の木を作らせる)
 mkdir -p "$own/docs/plans" && plan_own="$own/docs/plans/2026-12-14-x.md" && printf '# 計画\n' > "$plan_own"
 g -C "$own" add docs
-warn k8 goals-missing "$(pre own feat/a 'git commit -m plan')"
+out=$(pre own feat/a 'git commit -m plan'); deny k12 goals-first "$out"; has k12b "docs/goals.md" "$out"
 g -C "$own" reset -q
+deny k12c goals-first "$(pre own feat/a 'git add -A && git commit -m plan')"
+# 計画書がすでにあるのに goals.md がないリポジトリでは止めず、作るように知らせる
+g -C "$own" add docs && g -C "$own" commit -qm plan
+printf '# 計画2\n' > "$own/docs/plans/2026-12-15-y.md" && g -C "$own" add docs
+warn k8 goals-missing "$(pre own feat/a 'git commit -m plan')"
+g -C "$own" reset -q && rm -f "$own/docs/plans/2026-12-15-y.md"
 # 既存の計画書に手を入れるだけなら知らせない
-g -C "$own" add docs && g -C "$own" commit -qm plan && echo '- 追記' >> "$plan_own"
+echo '- 追記' >> "$plan_own"
 none k8b "$(pre own feat/a 'git commit -am plan')"
 g -C "$own" reset -q --hard HEAD~1
 # 書式を満たさない goals.md はコミットさせない。満たすなら通す

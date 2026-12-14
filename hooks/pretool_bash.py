@@ -119,8 +119,13 @@ def check_goals(root: str, files: List[str], notes: List[str]) -> Optional[str]:
             return guard_text("goals-format") + "\n" + "\n".join("- " + e for e in errors)
     is_new = {p: git(root, "cat-file", "-e", "HEAD:" + p) is None for p in plans}
     if text is None:
-        if any(is_new.values()):
-            notes.append(guard_text("goals-missing"))
+        if not any(is_new.values()):
+            return None
+        head_plans = (git(root, "ls-tree", "--name-only", "HEAD", "docs/plans/") or "").splitlines()
+        if not any(goals.PLAN_RE.match(f) for f in head_plans):
+            # 新しいリポジトリでは、最初の計画書より先に目標の木を作らせる。既存のリポジトリは邪魔しない
+            return guard_text("goals-first")
+        notes.append(guard_text("goals-missing"))
         return None
     ids = goals.branch_ids(text)
     new, old = [], []  # type: List[str], List[str]
