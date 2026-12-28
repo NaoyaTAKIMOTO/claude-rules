@@ -27,7 +27,7 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
 | `hooks/pretool_bash.py`(PreToolUse・Bash) | `rules/guards.md` の操作(force push、main・dev への直接コミット、PR を通さない main・dev への push と削除、`--merge` 以外の PR マージ、動画・音声のコミット、`docs/goals.md` の枝を指さない新しい計画書、書式を満たさない `docs/goals.md`、計画書がまだないリポジトリで goals.md より先に入る最初の計画書、着手の条件(`rules/start.md`)がそろわないままの3つ目からのコードのコミット、理由を残さない条件の書き換え、結果のない feat のマージ、`spike/` の PR)を止め、該当する行を理由として示す。既存の計画書が枝を指していないときと、計画書がすでにあって goals.md のないリポジトリに計画書を足すとき、着手の条件が足りない2つ目までのコードのコミットは、止めずに知らせる |
 | `hooks/session_start.py`(SessionStart) | 対象のリポジトリかどうかと統合ブランチ(dev / develop)を伝える。mq がある Mac では `rules/heavy-jobs.md` を、`review-page setup` 済みの Mac の自分のリポジトリでは `rules/review-page.md` を渡す。`docs/goals.md` があれば、最終更新から 14 日を超えた難所を示す。結果が「測定待ち」のまま日付を過ぎた feat も示す |
 | `hooks/prompt_submit.py`(UserPromptSubmit) | 指示文が `[定期実行]` で始まるときだけ `rules/scheduled.md` を渡す |
-| `hooks/context_watch.py`(PostToolUse) | コンテキストの使用量が 80% を超えたら、`rules/handoff.md` と引き継ぎ資料の置き場所を1セッションに1回渡す。圧縮から戻ったときは SessionStart が渡し直す。サブエージェントでは動かない。すべてのリポジトリで働く(置き場所は、自分のリポジトリなら `docs/handoff/`、それ以外は `~/.claude/handoffs/`)。`orca agent launch` / `orca worktree create --agent` を実行した直後には、名前の決まり `rules/session-name.md` を毎回渡す(目的を分けたときは 80% の合図が来ないため) |
+| `hooks/context_watch.py`(PostToolUse) | コンテキストの使用量が 80% を超えたら、`rules/handoff.md` と引き継ぎ資料の置き場所を1セッションに1回渡す。圧縮から戻ったときは SessionStart が渡し直す。サブエージェントでは動かない。すべてのリポジトリで働く(置き場所は、自分のリポジトリなら `docs/handoff/`、それ以外は `~/.claude/handoffs/`)。`orca agent launch` / `orca worktree create --agent` を実行した直後には、名前の決まり `rules/session-name.md` を毎回渡す(目的を分けたときは 80% の合図が来ないため)。`rules/reviewed-models.md` にないモデルを使っていたら、ルールの見直しを提案するよう1日1回まで知らせ、日付を `~/.claude/claude-rules-models.jsonl` に残す(Haiku・サブエージェント・定期実行は対象外) |
 
 hook の中で例外が起きたときは、何もせずに通します(作業を止めない側に倒す)。
 
@@ -72,5 +72,5 @@ push すると GitHub Actions でも同じ検査が動きます。
 | `check.sh` | 本文とスクリプトの上限・必須語の検査 |
 | `bin/check-goals` | 各リポジトリの `docs/goals.md`(目標の木)が書式 `rules/goals.md` を満たすかの検査 |
 | `bin/check-start` | 計画書の「着手の条件」が書式 `rules/start.md` を満たすかの検査 |
-| `test-setup-cloud.sh` / `test-install.sh` / `test-update.sh` / `test-hooks.sh` / `test-goals.sh` / `test-start.sh` | スクリプトと hook の試験 |
+| `test-setup-cloud.sh` / `test-install.sh` / `test-update.sh` / `test-hooks.sh` / `test-goals.sh` / `test-start.sh` / `test-model.sh` | スクリプトと hook の試験 |
 | `run-tests.sh` | すべての検査と試験を実行する |

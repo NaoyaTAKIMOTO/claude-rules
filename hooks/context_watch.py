@@ -1,6 +1,8 @@
 """PostToolUse の hook。コンテキストの使用量が HANDOFF_THRESHOLD(80%)を超えたら、引き継ぎの決まりを1セッションに1回だけ渡す。
 新しいセッションを起動するコマンド(orca agent launch / orca worktree create --agent)の直後には、名前の決まりを毎回渡す。
+ルールを見直していないモデル(rules/reviewed-models.md にないもの)を使っていたら、見直しの提案を促す。
 hook の入力には使用量がないので、transcript の末尾にある直近の応答の usage から推定する。"""
+import datetime
 import json
 import os
 import re
@@ -8,8 +10,8 @@ import sys
 from typing import Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (HANDOFF_THRESHOLD, emit_context, handoff_marker, handoff_text,  # noqa: E402
-                    read_event, run, session_name_text, touch)
+from common import (HANDOFF_THRESHOLD, RULES_DIR, emit_context, handoff_marker, handoff_text,  # noqa: E402
+                    read_event, run, scheduled_marker, session_name_text, touch)
 
 DEFAULT_WINDOW = 200000
 LONG_WINDOW = 1000000  # モデル名に [1m] があるとき
@@ -95,6 +97,50 @@ def launched(ev: dict) -> bool:
     return bool(LAUNCH.search(cmd)) and "--help" not in cmd
 
 
+def model_name(raw: str) -> str:
+    """比べるためのモデル名。末尾の印([1m])と日付を外す。見直しの対象でなければ空。"""
+    m = re.match(r"(claude-[a-z0-9-]+?)(?:-\d{8})?(?:\[|$)", raw or "")
+    return m.group(1) if m and "haiku" not in m.group(1) else ""
+
+
+def review_text(model: str) -> str:
+    """見直していないモデルなら、提案を促す文。同じモデルでは1日1回だけ。"""
+    listed = os.environ.get("CLAUDE_RULES_REVIEWED") or os.path.join(RULES_DIR, "reviewed-models.md")
+    try:
+        with open(listed, encoding="utf-8") as f:
+            reviewed = re.findall(r"^- (claude-[a-z0-9-]+):", f.read(), re.M)
+    except OSError:
+        return ""
+    if not model or model in reviewed:
+        return ""
+    # 知らせた日の記録。見直しまでの日数を測るのにも使う
+    path = os.path.expanduser("~/.claude/claude-rules-models.jsonl")
+    days = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and row.get("model") == model:
+                    days.append(str(row.get("date")))
+    except OSError:
+        pass
+    today = datetime.date.today().isoformat()
+    if today in days:
+        return ""
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"date": today, "model": model}) + "\n")
+    except OSError:
+        return ""  # 記録できないと、ツールを使うたびに知らせてしまう
+    return ("共通ルールをまだ見直していない新しいモデル(%s)を使っている(初めて使った日: %s)。"
+            "今の作業は止めず、返答の終わりに、別のセッションで見直すことをユーザーに1行で提案する"
+            "(手順は ~/claude-rules/rules/model-review.md)。" % (model, min(days + [today])))
+
+
 def main() -> None:
     ev = read_event()
     if launched(ev):
@@ -102,25 +148,37 @@ def main() -> None:
         return
     if ev.get("agent_id"):
         return  # サブエージェントは自分で引き継がない
-    marker = handoff_marker(ev.get("session_id") or "")
-    if not marker or os.path.exists(marker):
-        return
+    sid = ev.get("session_id") or ""
+    marker = handoff_marker(sid)
+    wants_handoff = bool(marker) and not os.path.exists(marker)
     path = ev.get("transcript_path") or ""
-    if not os.path.isfile(path):
-        return
-    got = last_usage(path)
-    if not got:
-        return
+    got = None
+    if (wants_handoff or not ev.get("model")) and os.path.isfile(path):
+        got = last_usage(path)
+    scheduled = scheduled_marker(sid)
+    parts = []
+    if not (scheduled and os.path.exists(scheduled)):  # 定期実行には、提案を見る人がいない
+        parts.append(review_text(model_name(str(ev.get("model") or (got[1] if got else "")))))
+    if wants_handoff and got:
+        parts.append(handoff(ev, got, marker))
+    text = "\n\n".join(p for p in parts if p)
+    if text:
+        emit_context("PostToolUse", text)
+
+
+def handoff(ev: dict, got: Tuple[int, str], marker: str) -> str:
+    """使用量が HANDOFF_THRESHOLD を超えていれば、引き継ぎの決まり。渡した印もつける。"""
     used, model = got
     cwd = ev.get("cwd") or os.getcwd()
     win = window(cwd, model)
     if used < win * HANDOFF_THRESHOLD:
-        return
+        return ""
     head = ("コンテキストの使用量が約%d%%(%s / %s トークン)に達した。"
             "今の小さな作業の区切りで、下の手順で新しいセッションへ引き継ぐ。"
             % (used * 100 // win, format(used, ","), format(win, ",")))
-    emit_context("PostToolUse", handoff_text(cwd, head))
+    text = handoff_text(cwd, head)
     touch(marker)
+    return text
 
 
 if __name__ == "__main__":

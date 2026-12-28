@@ -8,6 +8,7 @@
 - リポジトリの CLAUDE.md と食い違うときは、どちらかを勝手に選ばずユーザーに確認する
 - このルールの正本は NaoyaTAKIMOTO/claude-rules の CLAUDE.md。直すときはそこを直す
 - 一部の決まりは hooks が場面に応じて渡すか止める。止められたら理由文に従う
+- 見直していない新しいモデルを使うと hook が知らせる。ユーザーに見直しを提案する(手順は rules/model-review.md)
 - この文書の rules/ と bin/ は ~/claude-rules/ の下にある(作業中のリポジトリの中ではない)
 - claude-rules 自体は「ブランチと e2e」の対象外。check.sh が通ったら main に直接入れる
 
