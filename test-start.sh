@@ -16,7 +16,7 @@ log="$HOME/.claude/claude-rules-gate.jsonl"
 # gh の代わり。PR 番号が 9 なら調べられなかったことにし、ほかは $work/head の中身を head とする
 cat > "$work/bin/gh" <<EOF
 #!/bin/sh
-case "\$*" in *" 9 "*) exit 1 ;; esac
+case "\$*" in *" 9 "*) exit 1 ;; *" 8 "*) exec sleep 12 ;; esac
 cat "$work/head"
 EOF
 chmod +x "$work/bin/gh"; export PATH="$work/bin:$PATH"
@@ -184,6 +184,8 @@ g -C "$r" update-ref refs/remotes/origin/feat/a feat/a~4; deny d9 start-result "
 none d10a "$(hook 'gh pr merge 9 --merge')"; g -C "$r" checkout -q feat/a; res feat/a 未定 | plan; keep
 g -C "$r" update-ref -d refs/remotes/origin/feat/a
 warn d10 start-result-note "$(hook 'gh pr merge 9 --merge')"
+# gh の返事が遅くても、hook の制限時間(10秒)より前に知らせる
+t0=$SECONDS; warn d10b start-result-note "$(hook 'gh pr merge 8 --merge')"; [ $((SECONDS - t0)) -lt 9 ] || bad d10c "$((SECONDS - t0)) 秒かかった"
 # 小さな feat と、dev から main への PR は見ない。マージの方法の決まりは今までどおり
 own feat/a 2; none d11 "$(hook 'gh pr merge 3 --merge')"
 echo dev > "$work/head"; none d12 "$(hook 'gh pr merge 3 --merge')"; deny d13 merge-method "$(hook 'gh pr merge 3 --squash')"

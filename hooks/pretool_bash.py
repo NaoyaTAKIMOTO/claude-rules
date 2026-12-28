@@ -263,7 +263,7 @@ def pr_head(root: str, args: List[str]) -> Optional[str]:
     target = args[:1] if args and not args[0].startswith("-") else []
     try:
         r = subprocess.run(["gh", "pr", "view"] + target + ["--json", "headRefName", "-q", ".headRefName"],
-                           cwd=root, capture_output=True, text=True, timeout=10)
+                           cwd=root, capture_output=True, text=True, timeout=5)  # hook の制限時間(10秒)より短くする
     except (OSError, subprocess.SubprocessError):
         return None
     return (r.stdout.strip() or None) if r.returncode == 0 else None
