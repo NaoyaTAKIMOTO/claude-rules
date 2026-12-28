@@ -24,7 +24,9 @@ NONCODE_RE = re.compile(
     r"\.(md|html?|txt|png|jpe?g|gif|svg|webp|ico|pdf|csv|jsonl?|lock|mp4|mov|wav|mp3|m4a|glb|vrm|fbx|stl|step"
     r"|fcstd|pptx|npz|parquet)$|(^|/)docs/|test|(^|/)\.gitignore$|-lock\.", re.I)
 
-REQUIRED = ("目的", "先行事例", "評価指標", "今の値", "合格ライン", "やめる条件", "合意")
+REQUIRED = ("目的", "本筋", "先行事例", "評価指標", "今の値", "合格ライン", "やめる条件", "合意")
+# この日までに合意した条件には「本筋」を求めない。欄を足した日に進んでいた feat を止めないため
+MAINLINE_AFTER = "2026-12-28"
 FROZEN = ("評価指標", "合格ライン", "やめる条件")  # 合意のあとで変えるなら理由を残すもの
 FIELDS = REQUIRED + ("仮説", "比較対象", "結果", "例外")
 HEAD_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
@@ -83,6 +85,12 @@ def _date(value: str) -> bool:
     return any(goals.parse_date(d) for d in DATE_RE.findall(value))
 
 
+def _before_mainline(fields: Dict[str, str]) -> bool:
+    """「本筋」の欄を足す前に合意した条件か。合意し直したら新しい日付で見る。"""
+    days = [d for d in DATE_RE.findall(fields.get("合意", "")) if goals.parse_date(d)]
+    return bool(days) and max(days) <= MAINLINE_AFTER
+
+
 def exempt(sec: Section) -> bool:
     """ユーザーが例外を認めたか。理由と承認の日付の両方が要る。"""
     value = sec.fields.get("例外", "")
@@ -100,6 +108,8 @@ def missing(sec: Section, ids: Optional[set] = None) -> List[str]:
         out.append("例外: 「理由(承認 YYYY-MM-DD)」と書く")
     for name in REQUIRED:
         value = f.get(name, "")
+        if name == "本筋" and name not in f and _before_mainline(f):
+            continue
         if _blank(value):
             out.append("%s: ないか、中身のない値(特になし・未定など)" % name)
         elif name == "目的" and ids and not goals.refs(value) & ids:

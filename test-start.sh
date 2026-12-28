@@ -26,12 +26,13 @@ sec() { # $1=ブランチ。条件がそろった節
   cat <<EOF
 ## 着手の条件: $1
 - 目的: 待ち時間を減らす
+- 本筋: 質問を送る → 返事の最初の一文が画面に出る
 - 先行事例: 先に一部を返す方式を採る https://example.com/streaming
 - 評価指標: 返事が始まるまでの秒数を e2e で測る
 - 今の値: 未計測
 - 合格ライン: 中央値 1.0 秒以下
 - やめる条件: 2週間で 1.5 秒を切れない
-- 合意: 2026-12-28
+- 合意: 2027-01-05
 
 EOF
 }
@@ -67,12 +68,21 @@ ok() { local o; o=$(cs "$f"); [ "$?" = 0 ] || bad "$1" "通らない: $o"; }
 ng() { local o; if o=$(cs "$f"); then bad "$1" "通ってしまう: $o"; else has "$1" "$2" "$o"; fi; }
 ed() { sec feat/a | sed -e "$1" > "$f"; }
 ed ''; ok a1
-for k in 目的 先行事例 評価指標 今の値 合格ライン やめる条件 合意; do ed "/^- $k:/d"; ng "a2-$k" "$k"; done
+for k in 目的 本筋 先行事例 評価指標 今の値 合格ライン やめる条件 合意; do ed "/^- $k:/d"; ng "a2-$k" "$k"; done
 for v in 未定 特になし TBD; do ed "s/^- 合格ライン:.*/- 合格ライン: $v/"; ng "a3-$v" 合格ライン; done
 for v in テストが通る '単体・結合テストと e2e がすべて通る' 'CI が緑'; do ed "s/^- 合格ライン:.*/- 合格ライン: $v/"; ng "a4-$v" 合格ライン; done
 ed 's/^- 合格ライン:.*/- 合格ライン: e2e 20件がすべて通り、誤検出が 0 件/'; ok a5
 ed 's/^- 合意:.*/- 合意: 済み/'; ng a6 合意
 ed 's/^- 合意:.*/- 合意: 自動(定期実行)/'; ok a7
+# 本筋は中身が要る。下の行に分けて書いてもよい
+for v in '' 未定 特になし; do ed "s/^- 本筋:.*/- 本筋: $v/"; ng "a7e-$v" 本筋; done
+sec feat/a | awk '/^- 本筋/{print "- 本筋:\n  - 送る → 出る\n  - あとで足す異常系: 通信が切れたとき";next}1' > "$f"; ok a7f
+# 欄を足した日までに合意した条件には求めない。次の日からの合意と、合意がないものには求める
+ed '/^- 本筋/d; s/^- 合意:.*/- 合意: 2026-12-28/'; ok a7g
+ed '/^- 本筋/d; s/^- 合意:.*/- 合意: 2026-12-29/'; ng a7h 本筋
+ed '/^- 本筋/d; s/^- 合意:.*/- 合意: 2026-12-28。2027-01-05 に合意し直し/'; ng a7i 本筋
+ed '/^- 本筋/d; s/^- 合意:.*/- 合意: 自動(定期実行)/'; ng a7j 本筋
+ed 's/^- 本筋:.*/- 本筋: 未定/; s/^- 合意:.*/- 合意: 2026-12-28/'; ng a7k 本筋
 # 先行事例は出典(URL)が要る。見つからなければ、調べた範囲を書く
 ed 's/^- 先行事例:.*/- 先行事例: 調べた/'; ng a7b 出典
 ed 's/^- 先行事例:.*/- 先行事例: 見つからなかった/'; ng a7c 調べた範囲
@@ -104,6 +114,7 @@ own feat/a 2; stage; sec feat/a | plan; deny b5 start-gate "$(hook 'git commit -
 pass b6 "$(hook 'git add docs && git commit -m x')"
 # 足りない項目だけを示す
 own feat/a 2; sec feat/a | sed '/やめる条件/d' | plan; keep; stage; o=$(hook 'git commit -m x'); deny b7 start-gate "$o"; has b7b やめる条件 "$o"; hasnt b7c '- 合意' "$o"
+own feat/a 2; sec feat/a | sed '/^- 本筋/d' | plan; keep; stage; o=$(hook 'git commit -m x'); deny b7d start-gate "$o"; has b7e 本筋 "$o"
 # 別の feat の節では通らない。1つの計画書に2つあっても取り違えない
 own feat/a 2; sec feat/b | plan; keep; stage; deny b8 start-gate "$(hook 'git commit -m x')"
 own feat/a 2; { sec feat/b; sec feat/a | sed '/合格ライン/d'; } | plan; keep; stage; deny b9 start-gate "$(hook 'git commit -m x')"
