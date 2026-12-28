@@ -24,7 +24,7 @@ NONCODE_RE = re.compile(
     r"\.(md|html?|txt|png|jpe?g|gif|svg|webp|ico|pdf|csv|jsonl?|lock|mp4|mov|wav|mp3|m4a|glb|vrm|fbx|stl|step"
     r"|fcstd|pptx|npz|parquet)$|(^|/)docs/|test|(^|/)\.gitignore$|-lock\.", re.I)
 
-REQUIRED = ("目的", "評価指標", "今の値", "合格ライン", "やめる条件", "合意")
+REQUIRED = ("目的", "先行事例", "評価指標", "今の値", "合格ライン", "やめる条件", "合意")
 FROZEN = ("評価指標", "合格ライン", "やめる条件")  # 合意のあとで変えるなら理由を残すもの
 FIELDS = REQUIRED + ("仮説", "比較対象", "結果", "例外")
 HEAD_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
@@ -32,6 +32,7 @@ START_RE = re.compile(r"^着手の条件\s*[::]\s*`?([^\s`]+)`?$")
 FIELD_RE = re.compile(r"^-\s+\**(%s)\**\s*[::]\**\s*(.*)$" % "|".join(FIELDS))
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 WAIT_RE = re.compile(r"測定待ち\s*[::]?\s*(\d{4}-\d{2}-\d{2})")
+SEARCHED_RE = re.compile(r"調べた範囲\s*[::]\s*[^\s))]")
 APPROVED_RE = re.compile(r"[((]\s*承認\s*(\d{4}-\d{2}-\d{2})\s*[))]")
 # これらの語だけでできた合格ラインは「テストが通る」と言っているだけで、目的に届いたかを分けられない
 TESTS_ONLY_RE = re.compile(
@@ -103,6 +104,8 @@ def missing(sec: Section, ids: Optional[set] = None) -> List[str]:
             out.append("%s: ないか、中身のない値(特になし・未定など)" % name)
         elif name == "目的" and ids and not goals.refs(value) & ids:
             out.append("目的: docs/goals.md の枝(%s)を指す" % ", ".join(sorted(ids)))
+        elif name == "先行事例" and not re.search(r"https?://", value) and not SEARCHED_RE.search(value):
+            out.append("先行事例: 出典の URL を書く。見つからなければ「見つからなかった(調べた範囲: …)」と書く")
         elif name == "合格ライン" and TESTS_ONLY_RE.fullmatch(value):
             out.append("合格ライン: 「テストが通る」だけでなく、目的に届いたかを分ける条件を書く")
         elif name == "合意" and not _date(value) and "定期実行" not in value:

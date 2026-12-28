@@ -34,13 +34,13 @@ if [[ "$f" == *.md ]]; then
            hotfix/ リベース develop "linear history"
            "claude/*" 別のセッション 引き継ぎ
            "最新の dev から作る" 完了条件 最初の返答 rules/ hooks 80% docs/goals.md rules/goals.md 難所
-           "~/claude-rules/" Tailscale tailnet 着手の条件 合格ライン rules/start.md spike/) ;;
+           "~/claude-rules/" Tailscale tailnet 着手の条件 合格ライン rules/start.md spike/ ベストプラクティス 出典) ;;
     guards.md)
       kws=("[force-push]" "[direct-commit]" "[direct-push]" "[merge-method]" "[media]" force-with-lease マージコミット squash 動画
            "[goals-plan]" "[goals-format]" "[goals-first]" "[goals-plan-old]" "[goals-missing]" 止めずに知らせる
            "[start-gate]" "[start-moved]" "[start-result]" "[start-missing]" "[start-result-note]" "[spike-pr]") ;;
     start.md)
-      kws=("## 着手の条件: feat/" 目的 評価指標 今の値 未計測 合格ライン やめる条件 合意 結果 測定待ち 仮説 比較対象 例外 承認
+      kws=("## 着手の条件: feat/" 目的 先行事例 ベストプラクティス 出典 調べた範囲 評価指標 今の値 未計測 合格ライン やめる条件 合意 結果 測定待ち 仮説 比較対象 例外 承認
            "3つ目" docs/log.md spike/ bin/check-start Tailscale tailnet) ;;
     goals.md)
       kws=(docs/goals.md "## G1 大目的:" 測り方 難所 "G1-H1:" "最終更新 YYYY-MM-DD" 優先の順 "より" 中目的の候補
