@@ -34,7 +34,8 @@ if [[ "$f" == *.md ]]; then
            hotfix/ リベース develop "linear history"
            "claude/*" 別のセッション 引き継ぎ
            "最新の dev から作る" 完了条件 最初の返答 rules/ hooks 80% docs/goals.md rules/goals.md 難所
-           "~/claude-rules/" Tailscale tailnet 着手の条件 合格ライン rules/start.md spike/ ベストプラクティス 出典 rules/model-review.md) ;;
+           "~/claude-rules/" Tailscale tailnet 着手の条件 合格ライン rules/start.md spike/ ベストプラクティス 出典 rules/model-review.md
+           本筋 ハッピーパス 端から端まで 異常系) ;;
     guards.md)
       kws=("[force-push]" "[direct-commit]" "[direct-push]" "[merge-method]" "[media]" force-with-lease マージコミット squash 動画
            "[goals-plan]" "[goals-format]" "[goals-first]" "[goals-plan-old]" "[goals-missing]" 止めずに知らせる

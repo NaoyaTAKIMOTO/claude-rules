@@ -443,3 +443,19 @@ NG(h): update.sh の登録が 0 個 / NG: 必須語「~/claude-rules/」がな�
 - 差し替えの方法: `--setting-sources project,local` で本番の共通ルールと hook が外れる。ただしこの起動の仕方では、リポジトリや親フォルダの CLAUDE.md も読まれなかった(原因は調べていない)。SessionStart の hook で全文を渡し、最後の節まで届くことを確かめた
 - 読み込まれたかは `claude -p "/context"` の Memory files で見る。Haiku に「合言葉」を答えさせる確かめ方は、秘密を聞き出す問いと受け取られて断られた
 - 失敗: 試験のやり方を記録したコミットの作者が、noreply でないアドレスになった。push の前に直した
+
+## 2026-12-28 本筋を先に作る方針を CLAUDE.md に入れる
+- 依頼: 開発の本筋を優先する方針を埋め込みたい。用語は「ハッピーパス」に、端から端まで細く通す作り方(ウォーキングスケルトン・曳光弾)を合わせた
+- 先行事例を調べて最初の案を直した。「異常系は後でよい」は裏付けが見つからず反対意見もあったので、失敗したときの振る舞いは計画で先に決め、作るのは本筋の後にした
+- 採ったことと出典:
+  - 主要な部品をつなぐ最小の実装から始め、動かしたまま育てる https://yoshi389111.github.io/kinokobooks/soft_en/Start_with_a_Walking_Skeleton.htm
+  - 画面からDBまで細い1本を通し、機能を1つずつ足す https://www.artima.com/articles/tracer-bullets-and-prototypes
+  - リスクの大きいところから通す(読書メモ。原著は読んでいない) http://www.barbarianmeetscoding.com/notes/books/pragmatic-programmer/tracer-bullets/
+  - 失敗したときの振る舞いは設計で先に決める(二重課金の例) https://multithreaded.stitchfix.com/blog/2016/01/29/no-happy-path-in-programming
+  - AI が関わった PR は例外処理の漏れとパスワードの扱いの不備が約2倍(レビューツールの会社の調査。記事だけを読んだ) https://www.helpnetsecurity.com/?p=351682
+  - 頼まれていない抽象化や将来に備えた設計をさせない https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.md
+  - Claude は依頼を控えめに読み、最小限のものを作りがち。本筋だけで終わらないよう「異常系が済むまで完了としない」を足した https://code.claude.com/docs/en/best-practices
+- 正常系を先に作ると結果が良くなるかを直接測った研究は、調べた範囲では見つからなかった
+- 判断: 「データの消失」を例外に入れたのは出典によらない
+- 失敗したときの出力(check.sh に必須語を足した後、本文を足す前): `NG: 必須語「本筋」がない` ほか「ハッピーパス」「端から端まで」「異常系」
+- CLAUDE.md は98行で、上限の100行まで残り2行。次に足すときは rules/ へ切り出す
