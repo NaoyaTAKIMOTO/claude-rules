@@ -1,5 +1,6 @@
-"""使い方: python3 register.py <settings.json のパス>
+"""使い方: python3 register.py <settings.json のパス> [--update]
 claude-rules の hook と自動圧縮の窓を settings.json に登録する。何度実行してもよく、既存の設定は残す。
+--update を付けると、セッション開始のたびに最新にする update.sh も登録する(Mac 用。クラウドでは付けない)。
 settings.json が壊れた JSON なら書き換えず、終了コード 1 で終える。"""
 import json
 import os
@@ -29,7 +30,12 @@ def entry(name: str, matcher) -> dict:
 AUTO_COMPACT_WINDOW = 400000
 
 
-def register(settings: dict) -> dict:
+# update.sh がないときも終了コード 0 で終え、黙らずに知らせる
+UPDATE = {"hooks": [{"type": "command", "timeout": 15, "command":
+                     "bash ~/claude-rules/update.sh || echo '共通ルールの更新に失敗しました。ユーザーに伝えてください。'"}]}
+
+
+def register(settings: dict, update: bool = False) -> dict:
     settings.setdefault("autoCompactWindow", AUTO_COMPACT_WINDOW)
     hooks = settings.setdefault("hooks", {})
     for event, name, matcher in HOOKS:
@@ -37,10 +43,14 @@ def register(settings: dict) -> dict:
         mark = "claude-rules/hooks/%s.py" % name
         if not any(mark in h.get("command", "") for m in entries for h in m.get("hooks", [])):
             entries.append(entry(name, matcher))
+    if update:
+        entries = hooks["SessionStart"]
+        if not any("claude-rules/update.sh" in h.get("command", "") for m in entries for h in m.get("hooks", [])):
+            entries.append(UPDATE)
     return settings
 
 
-def main(path: str) -> int:
+def main(path: str, update: bool = False) -> int:
     settings = {}
     if os.path.exists(path):
         try:
@@ -50,7 +60,7 @@ def main(path: str) -> int:
             print("%s が JSON として読めないので、hook を登録しませんでした: %s" % (path, e))
             return 1
     before = json.dumps(settings, sort_keys=True)
-    register(settings)
+    register(settings, update)
     if os.path.exists(path) and json.dumps(settings, sort_keys=True) == before:
         return 0  # 変更がなければ書かない(毎回のセッション開始で書き換えない)
     d = os.path.dirname(os.path.abspath(path))
@@ -64,4 +74,4 @@ def main(path: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(sys.argv[1], "--update" in sys.argv[2:]))

@@ -59,6 +59,10 @@ s="$home/.claude/settings.json"
 acw() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("autoCompactWindow"))' "$1"; }
 [ "$(acw "$s")" = 400000 ] || { echo "NG(g): autoCompactWindow が 400000 でない: $(acw "$s" 2>&1)"; fail=1; }
 
+# (h) 更新スクリプトも1つだけ登録する(登録がないと、古いルールのまま気づけない)
+upd() { grep -cF 'claude-rules/update.sh' "$1"; }
+[ "$(upd "$s")" = 1 ] || { echo "NG(h): update.sh の登録が $(upd "$s") 個"; fail=1; }
+
 # (f) hook のファイルがなくても、登録したコマンドは終了コード 0 で終わる(2 だと Bash とプロンプトが止まる)
 mkdir -p "$work/nohooks"
 for cmd in $(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))
@@ -81,6 +85,7 @@ JSON
 inst "$home" && inst "$home" || { echo "NG(d): 失敗"; fail=1; }
 s="$home/.claude/settings.json"
 [ "$(count "$s")" = "1 1 1 1" ] || { echo "NG(d): hook の登録が「1 1 1 1」でない: $(count "$s" 2>&1)"; fail=1; }
+[ "$(upd "$s")" = 1 ] || { echo "NG(h2): 既存の update.sh と重なった: $(upd "$s") 個"; fail=1; }
 [ "$(acw "$s")" = 300000 ] || { echo "NG(d): 既存の autoCompactWindow が変わった: $(acw "$s" 2>&1)"; fail=1; }
 for kw in update.sh orca-hook.sh '"theme": "dark"'; do
   grep -qF "$kw" "$s" || { echo "NG(d): 既存の「$kw」が消えた"; fail=1; }

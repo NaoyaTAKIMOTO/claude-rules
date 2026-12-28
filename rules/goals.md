@@ -31,5 +31,5 @@
 - 計画書がすでにあるのに docs/goals.md がないリポジトリでは止めず、新しい計画書を足すときに作るよう知らせる
 
 ## 検査
-- bin/check-goals [ファイル] で書式を確かめる。docs/goals.md をコミットするときは hook も同じ検査をする
+- ~/claude-rules/bin/check-goals [ファイル] で書式を確かめる。docs/goals.md をコミットするときは hook も同じ検査をする
 - 検査は形だけを見る。難所の見立てや候補の中身が正しいかは見ない

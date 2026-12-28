@@ -14,21 +14,7 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
    bash ~/claude-rules/install.sh
    ```
 
-2. セッション開始のたびに最新版を取り込むよう、`~/.claude/settings.json` にフックを足します。既存の設定がある場合は `hooks` の中に統合してください。Mac の Claude Code に「claude-rules の README にある SessionStart フックを追加して」と頼んでもかまいません。
-
-   ```json
-   {
-     "hooks": {
-       "SessionStart": [
-         {
-           "hooks": [
-             { "type": "command", "command": "bash ~/claude-rules/update.sh", "timeout": 15 }
-           ]
-         }
-       ]
-     }
-   }
-   ```
+2. セッション開始のたびに最新版を取り込む `update.sh` も、導入スクリプトが SessionStart の hook に登録します(すでにあれば足しません)。手で足す必要はありません。
 
    `update.sh` は、更新のたびに hook の登録も確かめます(足りなければ足す)。導入済みの Mac で install.sh を実行し直さなくても、hook は次のセッションから入ります。直した内容は、次のセッションから効きます。`update.sh` は更新に失敗したときだけ、そのことを Claude に知らせます(Claude からあなたに伝わります)。`~/claude-rules` で直したまま commit と push をしないでいると、更新が失敗することがあります。
 
@@ -38,7 +24,7 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
 
 | hook | 働き |
 |---|---|
-| `hooks/pretool_bash.py`(PreToolUse・Bash) | `rules/guards.md` の操作(force push、main・dev への直接コミット、`--merge` 以外の PR マージ、動画・音声のコミット、`docs/goals.md` の枝を指さない新しい計画書、書式を満たさない `docs/goals.md`、計画書がまだないリポジトリで goals.md より先に入る最初の計画書)を止め、該当する行を理由として示す。既存の計画書が枝を指していないときと、計画書がすでにあって goals.md のないリポジトリに計画書を足すときは、止めずに知らせる |
+| `hooks/pretool_bash.py`(PreToolUse・Bash) | `rules/guards.md` の操作(force push、main・dev への直接コミット、PR を通さない main・dev への push と削除、`--merge` 以外の PR マージ、動画・音声のコミット、`docs/goals.md` の枝を指さない新しい計画書、書式を満たさない `docs/goals.md`、計画書がまだないリポジトリで goals.md より先に入る最初の計画書)を止め、該当する行を理由として示す。既存の計画書が枝を指していないときと、計画書がすでにあって goals.md のないリポジトリに計画書を足すときは、止めずに知らせる |
 | `hooks/session_start.py`(SessionStart) | 対象のリポジトリかどうかと統合ブランチ(dev / develop)を伝える。mq がある Mac では `rules/heavy-jobs.md` を、`review-page setup` 済みの Mac の自分のリポジトリでは `rules/review-page.md` を渡す。`docs/goals.md` があれば、最終更新から 14 日を超えた難所を示す |
 | `hooks/prompt_submit.py`(UserPromptSubmit) | 指示文が `[定期実行]` で始まるときだけ `rules/scheduled.md` を渡す |
 | `hooks/context_watch.py`(PostToolUse) | コンテキストの使用量が 80% を超えたら、`rules/handoff.md` と引き継ぎ資料の置き場所を1セッションに1回渡す。圧縮から戻ったときは SessionStart が渡し直す。サブエージェントでは動かない。すべてのリポジトリで働く(置き場所は、自分のリポジトリなら `docs/handoff/`、それ以外は `~/.claude/handoffs/`)。`orca agent launch` / `orca worktree create --agent` を実行した直後には、名前の決まり `rules/session-name.md` を毎回渡す(目的を分けたときは 80% の合図が来ないため) |

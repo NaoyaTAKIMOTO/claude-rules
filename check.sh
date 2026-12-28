@@ -33,9 +33,10 @@ if [[ "$f" == *.md ]]; then
            "実装が完了したとき" "デプロイするとき"
            hotfix/ リベース develop "linear history"
            "claude/*" 別のセッション 引き継ぎ
-           "最新の dev から作る" 完了条件 最初の返答 rules/ hooks 80% docs/goals.md rules/goals.md 難所) ;;
+           "最新の dev から作る" 完了条件 最初の返答 rules/ hooks 80% docs/goals.md rules/goals.md 難所
+           "~/claude-rules/" Tailscale tailnet) ;;
     guards.md)
-      kws=("[force-push]" "[direct-commit]" "[merge-method]" "[media]" force-with-lease マージコミット squash 動画
+      kws=("[force-push]" "[direct-commit]" "[direct-push]" "[merge-method]" "[media]" force-with-lease マージコミット squash 動画
            "[goals-plan]" "[goals-format]" "[goals-first]" "[goals-plan-old]" "[goals-missing]" 止めずに知らせる) ;;
     goals.md)
       kws=(docs/goals.md "## G1 大目的:" 測り方 難所 "G1-H1:" "最終更新 YYYY-MM-DD" 優先の順 "より" 中目的の候補

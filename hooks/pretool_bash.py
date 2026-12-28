@@ -16,6 +16,9 @@ MEDIA_EXT = {"mp4", "mov", "m4v", "webm", "avi", "mkv", "mp3", "wav", "m4a", "aa
              "ogg", "aiff"}
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 
+PUSH_OPTS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+MAIN_BRANCHES = ("main", "master")  # master を既定にしているリポジトリもある
+
 
 def is_separator(tok: str) -> bool:
     """記号だけのトークンで、区切りの記号を含むもの(`&&\n` や `)&&` のように続いたものも)。"""
@@ -54,27 +57,51 @@ def short_flag(arg: str, ch: str) -> bool:
 
 
 def check_push(info: RepoInfo, args: List[str]) -> Optional[str]:
-    force = lease = False
+    force = lease = delete = everything = tags = False
     positional = []
+    skip = False
     for a in args:
-        if a in ("--force", "-f") or short_flag(a, "f"):
+        if skip:
+            skip = False
+        elif a in PUSH_OPTS_WITH_VALUE:
+            skip = True
+        elif a in ("-n", "--dry-run"):
+            return None
+        elif a in ("--force", "-f") or short_flag(a, "f"):
             force = True
         elif a.startswith("--force-with-lease"):
             lease = True
+        elif a == "--delete" or short_flag(a, "d"):
+            delete = True
+        elif a in ("--mirror", "--all", "--branches"):
+            everything = True
+        elif a == "--tags":
+            tags = True
         elif not a.startswith("-"):
             positional.append(a)
     refspecs = positional[1:]
     if force or any(r.startswith("+") for r in refspecs):
         return guard_text("force-push")
-    if lease:
-        targets = []
-        for r in refspecs or [info.branch or ""]:
-            dst = r.split(":", 1)[1] if ":" in r else r
-            dst = dst[len("refs/heads/"):] if dst.startswith("refs/heads/") else dst
-            targets.append(info.branch if dst == "HEAD" else dst)
-        protected = {"main", info.integration} - {None}
-        if any(t in protected for t in targets):
-            return guard_text("force-push")
+    protected = set(MAIN_BRANCHES) | ({info.integration} if info.integration else set())
+    pairs = []  # (送る元, 送り先)
+    for r in refspecs or ([] if tags else [info.branch or ""]):
+        src, dst = r.split(":", 1) if ":" in r else (r, r)
+        src, dst = [info.branch if x in ("HEAD", "@") else x[len("refs/heads/"):]
+                    if x.startswith("refs/heads/") else x for x in (src, dst)]
+        pairs.append((src, dst))
+    hits = [(s, d) for s, d in pairs if d and d in protected]
+    if lease and hits:
+        return guard_text("force-push")
+    if not info.integration or info.is_rules_repo:
+        return None  # 整うまでは今の流れに従う。claude-rules は main に直接入れる
+    if everything:
+        return guard_text("direct-push")
+    for src, dst in hits:
+        # まだ origin にないブランチを同じ名前で push するのは、dev を初めて作るときなので止めない
+        first = (src == dst and not delete and git(
+            info.root, "rev-parse", "--verify", "-q", "refs/remotes/origin/" + dst) is None)
+        if not first:
+            return guard_text("direct-push")
     return None
 
 
@@ -144,7 +171,7 @@ def check_commit(info: RepoInfo, args: List[str], staged_extra: List[str],
                  notes: List[str]) -> Optional[str]:
     b = info.branch
     if b and (b == info.integration
-              or (b == "main" and info.integration and not info.is_rules_repo)):
+              or (b in MAIN_BRANCHES and info.integration and not info.is_rules_repo)):
         return guard_text("direct-commit")
     files = (git(info.root, "diff", "--cached", "--name-only", "--diff-filter=d") or "").splitlines()
     files += staged_extra

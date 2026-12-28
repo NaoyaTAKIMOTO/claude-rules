@@ -109,6 +109,37 @@ g -C "$own" reset -q
 none p33a "$(pre own-nodev main 'gh pr merge 3 --squash')"
 none p33b "$(pre rules main 'gh pr merge 3 --squash')"
 
+# main・dev へ PR を通さずに push しない(refspec・ローカルのマージ・削除・全ブランチ)
+deny q1 direct-push "$(pre own feat/a 'git push origin feat/a:dev')"
+deny q2 direct-push "$(pre own feat/a 'git push origin HEAD:refs/heads/main')"
+g -C "$own" update-ref refs/remotes/origin/dev dev
+deny q3 direct-push "$(pre own dev 'git merge feat/a && git push origin dev')"
+deny q4 direct-push "$(pre own dev 'git push')"
+deny q4b direct-push "$(pre own feat/a 'git checkout dev && git merge feat/a && git push')"
+deny q5 direct-push "$(pre own feat/a 'git push origin --delete dev')"
+deny q6 direct-push "$(pre own feat/a 'git push origin :main')"
+deny q7 direct-push "$(pre own feat/a 'git push --mirror')"
+deny q7b direct-push "$(pre own feat/a 'git push --all origin')"
+none q8 "$(pre own feat/a 'git push -u origin feat/a')"
+none q8b "$(pre own feat/a 'git push')"
+none q8c "$(pre own feat/a 'git push origin --delete feat/old')"
+none q8d "$(pre own dev 'git push origin --tags')"
+none q8e "$(pre own dev 'git push origin feat/a')"
+none q8f "$(pre own feat/a 'git push -o ci.skip origin feat/a')"
+# dev を初めて作って push するのは止めない
+g -C "$own" update-ref -d refs/remotes/origin/dev
+none q9 "$(pre own dev 'git push -u origin dev')"
+# 統合ブランチがないリポジトリ・claude-rules・他人のリポジトリでは止めない
+none q10a "$(pre own-nodev main 'git push origin main')"
+none q10b "$(pre rules main 'git push origin main')"
+none q10c "$(pre other dev 'git push origin feat/a:dev')"
+# master も main と同じに扱う
+mkrepo own-master https://github.com/NaoyaTAKIMOTO/m dev
+g -C "$work/own-master" branch -m main master
+deny q11a direct-commit "$(pre own-master master 'git commit -m x')"
+deny q11b direct-push "$(pre own-master dev 'git push origin dev:master')"
+deny q11c force-push "$(pre own-master master 'git push --force-with-lease')"
+
 # --- 目標の木(docs/goals.md)と計画書の形 ---
 warn() { # $1=試験名 $2=印 $3=出力。止めずに知らせる
   case "$3" in
@@ -232,6 +263,12 @@ has u2 指示文そのもの "$(up '  [定期実行] x')"
 none u3 "$(up '今日は [定期実行] の話')"
 # 渡す文面に、先頭の文字列だけで判定していることを添える(I8)
 has u4 "先頭の文字列だけ" "$(up '[定期実行] x')"
+# 自動で進めてよいものが「進める」の行のすぐ下にある(「無視する」の下にぶら下がると意味が逆になる)
+grep -A2 -F '次の承認を待たずに進める' rules/scheduled.md | tr -d '\n' | grep -q '進める  - 計画の合意  - dev / main へのマージの承認' \
+  || { echo "NG(u8): 自動で進めてよいものが「進める」の下にない"; fail=1; }
+# 止める理由文だけで書式の場所がわかる(ほかのリポジトリで働くので、絶対パスで示す)
+[ "$(grep -c 'rules/goals.md' rules/guards.md)" = "$(grep -c '~/claude-rules/rules/goals.md' rules/guards.md)" ] \
+  || { echo "NG(r1): guards.md の rules/goals.md が絶対パスでない"; fail=1; }
 # 圧縮(compact)のあとも、定期実行のセッションには渡し直す(I9)
 export TMPDIR="$work/tmp"; mkdir -p "$TMPDIR"
 sid() { # $1=session_id $2=hook $3=source か prompt
