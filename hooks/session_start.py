@@ -1,5 +1,6 @@
 """SessionStart の hook。対象のリポジトリかどうかと統合ブランチを伝え、mq がある Mac では重いジョブの決まりを、
-review-page setup 済みの Mac では確認ページの決まりを渡す。目標の木(docs/goals.md)の放置された難所も示す。"""
+review-page setup 済みの Mac では確認ページの決まりを渡す。目標の木(docs/goals.md)の放置された難所と、
+結果が「測定待ち」のまま日付を過ぎた feat も示す。"""
 import datetime
 import os
 import shutil
@@ -7,6 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import goals  # noqa: E402
+import start  # noqa: E402
 from common import (HANDOFF_THRESHOLD, emit_context, handoff_marker, handoff_text, read_event,  # noqa: E402
                     repo_info, rules_file, run, scheduled_marker, scheduled_text)
 
@@ -46,6 +48,17 @@ def stale_text(cwd: str) -> str:
             % (goals.STALE_DAYS, "\n".join(lines)))
 
 
+def overdue_text(cwd: str) -> str:
+    """結果が「測定待ち」のまま、書いた日付を過ぎた feat。自分のリポジトリだけ。"""
+    info = repo_info(cwd)
+    rows = start.overdue(info.root, datetime.date.today()) if info and info.own else []
+    if not rows:
+        return ""
+    return ("結果が「測定待ち」のまま日付を過ぎた feat:\n%s\n"
+            "測れるなら、合格ラインと比べた結果を計画書に書く。測れないなら、理由と新しい日付をユーザーと決める"
+            % "\n".join("- %s: %s(%s)" % r for r in rows))
+
+
 def has_mq() -> bool:
     return bool(shutil.which("mq")) or os.access(os.path.expanduser("~/.local/bin/mq"), os.X_OK)
 
@@ -60,7 +73,7 @@ def main() -> None:
     ev = read_event()
     cwd = ev.get("cwd") or os.getcwd()
     line = repo_line(cwd)
-    parts = [line, stale_text(cwd)]
+    parts = [line, stale_text(cwd), overdue_text(cwd)]
     if has_mq():
         parts.append(rules_file("heavy-jobs.md").strip())
     if line and has_review_pages():  # 自分のリポジトリでだけ渡す

@@ -8,6 +8,7 @@ import re
 from typing import List, NamedTuple, Optional, Set
 
 GOALS_PATH = "docs/goals.md"
+LOG_PATH = "docs/log.md"
 PLAN_RE = re.compile(r"^docs/plans/[^/]+\.md$")
 # 最終更新からこの日数を超えた難所を、放置されたとみなす(計画書 docs/plans/2026-12-14-pm-agent.md の初期値)
 STALE_DAYS = 14

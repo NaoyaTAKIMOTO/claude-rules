@@ -25,7 +25,7 @@ class RepoInfo(NamedTuple):
 def git(path: str, *args: str) -> Optional[str]:
     """git を実行して標準出力を返す。失敗したら None。"""
     try:
-        r = subprocess.run(["git", "-C", path] + list(args), capture_output=True,
+        r = subprocess.run(["git", "-C", path, "-c", "core.quotePath=false"] + list(args), capture_output=True,
                            text=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None

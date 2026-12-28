@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""計画書の「着手の条件」が書式(rules/start.md)を満たすか検査する。
+
+  check-start <計画書>   計画書の中のすべての節を見る
+  check-start            今いるブランチの節を、リポジトリの計画書から探して見る
+満たせば OK、満たさなければ NG と理由(終了コード 1)
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "hooks"))
+import goals  # noqa: E402
+import start  # noqa: E402
+from common import repo_info  # noqa: E402
+
+
+def main() -> int:
+    if len(sys.argv) > 1:
+        path = os.path.abspath(sys.argv[1])
+        text = goals.read(path)
+        if text is None:
+            print("NG: %s がない(読めない)" % path)
+            return 1
+        info = repo_info(os.path.dirname(path))
+        secs = start.parse(text)
+        where = "「## 着手の条件: <ブランチ>」の節がない"
+    else:
+        info = repo_info(os.getcwd())
+        if not info or not info.branch:
+            print("NG: git のブランチの上で実行する")
+            return 1
+        sec = start.find(start.plan_texts(info.root), info.branch)
+        secs = [sec] if sec else []
+        where = "「## 着手の条件: %s」の節が、git に入れた計画書にない" % info.branch
+    errors = [] if secs else [where]
+    ids = start.branch_ids(info.root) if info else set()
+    for s in secs:
+        errors += ["%s: %s" % (s.branch, e) for e in start.missing(s, ids)]
+    for e in errors:
+        print("NG: " + e)
+    if not errors:
+        print("OK")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
