@@ -22,6 +22,8 @@ Claude Code の共通作業ルール(`CLAUDE.md`)の正本です。クラウド�
 
 本文に書かなくても済むルールは、hook が場面に応じて Claude に渡すか、操作を止めます。文面は `rules/` にあります。hook は自分のリポジトリ(origin の所有者が NaoyaTAKIMOTO か、リモートがないもの。`upstream` があればフォークとみなして対象外)でだけ働きます。
 
+モデル見直し・引き継ぎ・命名の通知は `CLAUDE_RULES_SESSION_HINTS=1`、確認ページの手順の自動挿入は `CLAUDE_RULES_REVIEW_PAGE=1` を環境変数に設定した場合だけ有効です。どちらも既定では無効です。
+
 | hook | 働き |
 |---|---|
 | `hooks/pretool_bash.py`(PreToolUse・Bash) | `rules/guards.md` の操作(force push、main・dev への直接コミット、PR を通さない main・dev への push と削除、`--merge` 以外の PR マージ、動画・音声のコミット、`docs/goals.md` の枝を指さない新しい計画書、書式を満たさない `docs/goals.md`、計画書がまだないリポジトリで goals.md より先に入る最初の計画書、着手の条件(`rules/start.md`)がそろわないままの3つ目からのコードのコミット、理由を残さない条件の書き換え、結果のない feat のマージ、`spike/` の PR)を止め、該当する行を理由として示す。既存の計画書が枝を指していないときと、計画書がすでにあって goals.md のないリポジトリに計画書を足すとき、着手の条件が足りない2つ目までのコードのコミットは、止めずに知らせる |

@@ -32,6 +32,9 @@ has() { case "$3" in *"$2"*) ;; *) bad "$1" "「$2」がない: $3" ;; esac; }
 none() { [ -z "$2" ] || bad "$1" "出力がある: $2"; }
 
 # 一覧にないモデルで知らせる。手順の場所と、今の作業を止めないことも伝える
+unset CLAUDE_RULES_SESSION_HINTS
+if [ -n "$(hook claude-opus-5-6)" ]; then echo "NG: 既定でモデル見直しを提案"; fail=1; fi
+export CLAUDE_RULES_SESSION_HINTS=1
 o=$(hook claude-opus-5-6); has m1 claude-opus-5-6 "$o"; has m1b rules/model-review.md "$o"; has m1c 止めず "$o"
 has m1d '"hookEventName": "PostToolUse"' "$o"
 # 同じ日の2回目は、別のセッションでも知らせない。別のモデルなら知らせる

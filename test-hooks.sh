@@ -255,6 +255,9 @@ none s4 "$(ss "$work/home-nomq" "$work/other")"
 has s5 "--timeout 7000" "$(ss "$work/home-mq" "$work/other")"
 # 確認ページの決まりは、setup 済み(.base-url がある)の Mac の自分のリポジトリでだけ渡す
 mkdir -p "$work/home-rp/review-pages" && echo https://h.ts.net:8447 > "$work/home-rp/review-pages/.base-url"
+unset CLAUDE_RULES_REVIEW_PAGE
+case "$(ss "$work/home-rp" "$own")" in *review-page*) echo "NG: 確認ページが既定で有効"; fail=1 ;; esac
+export CLAUDE_RULES_REVIEW_PAGE=1
 has v1 "review-page publish" "$(ss "$work/home-rp" "$own")"
 none v2 "$(ss "$work/home-rp" "$work/other")"
 case "$(ss "$work/home-nomq" "$own")" in *review-page*) echo "NG(v3): setup 前なのに渡した"; fail=1 ;; esac
@@ -326,6 +329,9 @@ mktr "$tr/mid.jsonl" 150000 0 claude-opus-5-5
 mktr "$tr/low.jsonl" 100000 0 claude-opus-5-5
 mktr "$tr/side.jsonl" 100000 190000 claude-opus-5-5
 mktr "$tr/1m.jsonl" 170000 0 'claude-opus-5-5[1m]'
+unset CLAUDE_RULES_SESSION_HINTS
+none default-handoff "$(cw C0 "$tr/high.jsonl" "$own")"
+export CLAUDE_RULES_SESSION_HINTS=1
 out=$(cw C1 "$tr/high.jsonl" "$own"); has c1a 引き継ぎ資料 "$out"; has c1b "/own/docs/handoff/YYYY" "$out"
 has c1c '"hookEventName": "PostToolUse"' "$out"; has c1d 85% "$out"
 # しきい値は 80%。75% では知らせない

@@ -142,6 +142,8 @@ def review_text(model: str) -> str:
 
 
 def main() -> None:
+    if os.environ.get("CLAUDE_RULES_SESSION_HINTS") != "1":
+        return
     ev = read_event()
     if launched(ev):
         emit_context("PostToolUse", "%s\n\n%s" % (LAUNCH_HEAD, session_name_text()))

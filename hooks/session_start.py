@@ -76,7 +76,7 @@ def main() -> None:
     parts = [line, stale_text(cwd), overdue_text(cwd)]
     if has_mq():
         parts.append(rules_file("heavy-jobs.md").strip())
-    if line and has_review_pages():  # 自分のリポジトリでだけ渡す
+    if line and os.environ.get("CLAUDE_RULES_REVIEW_PAGE") == "1" and has_review_pages():  # 自分のリポジトリでだけ渡す
         parts.append(rules_file("review-page.md").strip())
     sid = ev.get("session_id") or ""
     if ev.get("source") == "compact":  # 圧縮で決まりが要約から抜けないように渡し直す
@@ -84,7 +84,7 @@ def main() -> None:
         if marker and os.path.exists(marker):
             parts.append(scheduled_text())
         marker = handoff_marker(sid)
-        if marker and os.path.exists(marker):
+        if os.environ.get("CLAUDE_RULES_SESSION_HINTS") == "1" and marker and os.path.exists(marker):
             parts.append(handoff_text(ev.get("cwd") or os.getcwd(),
                                       "圧縮の前に、コンテキストの使用量が %d%% を超えていた。"
                                       % round(HANDOFF_THRESHOLD * 100) +
